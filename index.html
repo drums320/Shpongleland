@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Videos">
+<title>My Videos</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#0b0b0f;color:#eee;font:14px system-ui,sans-serif}
+  header{display:flex;gap:8px;align-items:center;padding:10px;position:sticky;top:0;background:#0b0b0fee;backdrop-filter:blur(8px);z-index:20}
+  h1{font-size:16px;margin:0;flex:1}
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav a{color:#bbb;text-decoration:none;padding:7px 11px;border-radius:999px;background:#1b1b24}
+  nav a.on{background:#5b4bff;color:#fff}
+  button,label.btn{background:#2a2a3a;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}
+  label.btn,button.pri{background:#5b4bff;border-radius:999px}
+  .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+  #status{padding:0 10px 6px;opacity:.7;min-height:20px}
+  .section h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin:14px 10px 6px;font-weight:600}
+  .grid{display:grid;gap:8px;padding:0 8px;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));grid-auto-flow:dense}
+  .card,.ph{position:relative;aspect-ratio:16/9;border-radius:12px}
+  .card{background:#1b1b24;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    box-shadow:0 2px 8px #0008;transition:transform .15s}
+  .card.big,.ph.big{grid-column:span 2}
+  .card.vert,.ph.vert{aspect-ratio:9/16}
+  .card.big.vert,.ph.big.vert{max-height:85vh}
+  .grid{align-items:start}
+  .card.big{box-shadow:0 6px 20px #5b4bff44}
+  .card video{width:100%;height:100%;object-fit:contain;background:#000;display:block;pointer-events:none}
+  .card .t{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 6px;font-size:11px;pointer-events:none;
+    background:linear-gradient(transparent,#000c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.big .t{font-size:13px;padding:24px 12px 8px}
+  .card .b{position:absolute;top:6px;width:30px;height:30px;border-radius:50%;padding:0;font-size:16px;line-height:30px;
+    background:#000a;color:#fff;display:flex;align-items:center;justify-content:center}
+  .card .star{position:absolute;right:6px;bottom:6px;background:#000a;border-radius:8px;padding:2px 7px;font-size:11px;color:#ffd24a;pointer-events:none}
+  #rateSel,#selRate{background:#2a2a3a;color:#fff;border:0;border-radius:8px;padding:8px 10px;font:inherit}
+  .card .fire{right:6px}
+  .card .rate{position:absolute;top:6px;right:40px;height:30px;width:52px;border-radius:15px;background:#000a;color:#ffd24a;border:0;
+    font:inherit;font-size:13px;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;padding:0 4px;cursor:pointer}
+  .card .rate.none{color:#fff;opacity:.65}
+  body.selecting .card .rate{display:none}
+  .card .fire{opacity:.6;filter:grayscale(1)}
+  .card .fire.on{opacity:1;filter:none;background:#000c}
+  .card .shp{top:auto;bottom:6px;right:42px;font-size:15px;opacity:.8}
+  .card .siz{top:auto;bottom:6px;right:6px;font-size:12px;font-weight:700;opacity:.8}
+  .card .shp.on,.card .siz.on{opacity:1;background:#5b4bffcc}
+  .card .pin{left:6px;opacity:.55;filter:grayscale(1)}
+  .card .pin.on{opacity:1;filter:none;background:#5b4bffcc}
+  .card.dragging{position:fixed;z-index:50;transform:scale(1.05);box-shadow:0 12px 30px #000c;transition:none;opacity:.95}
+  .ph{border:2px dashed #5b4bff88;background:#5b4bff14}
+  #empty{padding:50px 16px;text-align:center;opacity:.6}
+  #viewer{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:100}
+  #viewer.open{display:flex}
+  #viewer video{touch-action:pan-y;flex:1;min-height:0;width:100%;background:#000}
+  #bar{display:flex;gap:8px;padding:10px;align-items:center}
+  #bar .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .danger{background:#a22}
+  #trimPanel{background:#14141c;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  #trimPanel[hidden]{display:none}
+  #trimPanel .row{display:flex;gap:8px;align-items:center}
+  #trimPanel label{flex:1;display:flex;gap:8px;align-items:center}
+  #trimPanel input[type=range]{flex:1;accent-color:#5b4bff}
+  #tl{font-size:12px;opacity:.8}
+  #bar{flex-wrap:wrap}
+  header{flex-wrap:wrap}
+  #selbar{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px}
+  #selbar[hidden]{display:none}
+  #selbar .cnt{flex:1;min-width:90px;opacity:.8}
+  #selbar .go{background:#5b4bff}
+  body.dim video{opacity:.2}
+  #dimBtn.on{background:#5b4bff}
+  #editPanel{background:#14141c;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  #editPanel[hidden]{display:none}
+  #editPanel .row{display:flex;gap:8px;align-items:center}
+  #editPanel label{flex:1;display:flex;gap:8px;align-items:center;font-size:13px}
+  #editPanel input[type=range]{flex:1;accent-color:#5b4bff}
+  #edTl{font-size:12px;opacity:.8}
+  #photosPane{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#0b0b0f;display:flex;flex-direction:column}
+  #photosPane[hidden],#phView[hidden],#phEmpty[hidden]{display:none}
+  #phBar{display:flex;gap:8px;align-items:center;padding:8px 10px}
+  #phCount{flex:1;text-align:right;font-size:12px;opacity:.7}
+  #phGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px;padding:0 4px 20px;align-content:start;-webkit-overflow-scrolling:touch}
+  #phGrid .ph1{position:relative;aspect-ratio:3/4;overflow:hidden;border-radius:6px;background:#1b1b24;cursor:pointer}
+  #phGrid .ph1 img{width:100%;height:100%;object-fit:cover;display:block}
+  #phGrid .ph1.sel{outline:3px solid #5b4bff;outline-offset:-3px}
+  #phGrid .ph1.sel::after{content:"\2713";position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#5b4bff;text-align:center;line-height:24px;font-size:15px}
+  #phEmpty{padding:50px 16px;text-align:center;opacity:.6}
+  #wallView{position:fixed;inset:0;background:#000;z-index:120;display:flex;flex-direction:column}
+  #wallView[hidden]{display:none}
+  #wallImg{flex:1;min-height:0;width:100%;object-fit:contain}
+  #phView{position:fixed;inset:0;background:#000;z-index:110;display:flex;flex-direction:column}
+  #phView[hidden]{display:none}
+  #phImg{flex:1;min-height:0;width:100%;object-fit:contain}
+  .phBtns{display:flex;gap:8px;padding:10px;justify-content:center;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  body.dim #phGrid img,body.dim #phImg{opacity:.2}
+  #linksPane{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#0b0b0f;display:flex;flex-direction:column}
+  #linksPane[hidden],#linkView[hidden],#linkEmpty[hidden]{display:none}
+  #linksList{flex:1;overflow-y:auto;padding:10px;-webkit-overflow-scrolling:touch}
+  #linkForm{display:flex;gap:8px;margin-bottom:10px}
+  #linkIn{flex:1;min-width:0;background:#1b1b24;color:#fff;border:1px solid #2a2a3a;border-radius:8px;padding:10px;font:inherit}
+  #linkUl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  #linkUl li{display:flex;align-items:center;gap:8px;background:#1b1b24;border-radius:10px;padding:8px 10px}
+  #linkUl li.pinned{outline:2px solid #5b4bff88}
+  #linkUl .lk{flex:1;min-width:0;text-align:left;background:none;padding:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #linkUl .lk small{display:block;opacity:.55;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+  #linkUl .pn{background:none;opacity:.5;filter:grayscale(1);padding:6px}
+  #linkUl li.pinned .pn{opacity:1;filter:none}
+  #linkUl .rm{background:none;opacity:.7;padding:6px}
+  #linkHint{opacity:.5;font-size:12px;padding:14px 4px}
+  #linkEmpty{opacity:.6;text-align:center;padding:30px}
+  #linkView{flex:1;display:flex;flex-direction:column;min-height:0}
+  #lvFrame{flex:1;width:100%;border:0;background:#fff}
+  #linkView .sbar{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:12px}
+  #linkView .sbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.7}
+  #linkView .sbar a{color:#fff;background:#2a2a3a;border-radius:8px;padding:8px 12px;text-decoration:none;font-size:14px}
+  #sitePane{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#0b0b0f;display:flex;flex-direction:column}
+  #sitePane[hidden]{display:none}
+  #sitePane .sbar{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:12px}
+  #sitePane .sbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.7}
+  #sitePane .sbar a{color:#fff;background:#2a2a3a;border-radius:8px;padding:8px 12px;text-decoration:none;font-size:14px}
+  #siteFrame{flex:1;width:100%;border:0;background:#fff}
+  #siteOffline{padding:20px;text-align:center;opacity:.8}
+  #siteOffline[hidden]{display:none}
+  #reels{position:fixed;inset:0;background:#000;z-index:90;touch-action:none}
+  #reels[hidden]{display:none}
+  #rvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #reels .meta{position:absolute;left:0;right:0;bottom:0;padding:44px 14px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000c);display:flex;gap:10px;align-items:center}
+  #reels .meta span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  #reelsBack{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:3;background:#000a;border-radius:999px}
+  #reelHint{position:absolute;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:12px;opacity:.55;pointer-events:none}
+  .chk{position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;pointer-events:none}
+  body.selecting .chk{display:block}
+  .chk::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    border:2px solid #fff;background:#0008;display:flex}
+  .card.sel{outline:3px solid #5b4bff;outline-offset:-3px}
+  .card.sel .chk::after{content:"\2713";background:#5b4bff;border-color:#5b4bff;color:#fff;font-size:20px;line-height:30px;text-align:center;display:block}
+  body.selecting .card .b{display:none}
+
+
+  header.collapsed{padding:4px 10px;gap:6px}
+  header.collapsed h1,header.collapsed nav,header.collapsed #selbar,header.collapsed #addBtn,header.collapsed #anyBtn,header.collapsed #dirBtn,header.collapsed #bkBtn,header.collapsed #rsBtn,header.collapsed #shuffleBtn,header.collapsed #selBtn{display:none!important}
+  header.collapsed #dimBtn,header.collapsed #refreshBtn,header.collapsed #pagesBtn,header.collapsed #collapseBtn,header.collapsed #cacheBtn{display:inline-flex}
+  #collapseBtn,#refreshBtn,#pagesBtn,#cacheBtn{padding:6px 10px;font-size:13px}
+  body.header-collapsed header{min-height:0}
+  #pageBar{position:sticky;bottom:0;left:0;right:0;z-index:25;display:none;gap:8px;align-items:center;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0b0b0fee;backdrop-filter:blur(8px);border-top:1px solid #1b1b24}
+  #pageBar.on{display:flex}
+  #pageBar button{min-width:44px}
+  #pageInfo{opacity:.8;font-size:13px;min-width:90px;text-align:center}
+  #appWall{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;background-repeat:no-repeat;opacity:0;transition:opacity .2s}
+  #appWall.on{opacity:1}
+  body > *:not(#appWall){position:relative;z-index:1}
+  header,main,#status,#empty,#photosPane,#linksPane,#sitePane,#viewer,#reels,#wallView,#phView,#pageBar{z-index:2}
+  #viewer{z-index:100}
+  #reels{z-index:90}
+  #wallView,#phView{z-index:120}
+  #reelsX{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3;background:#000a;border-radius:999px;width:36px;height:36px;font-size:18px;line-height:36px;padding:0;text-align:center}
+  #wallDimRow{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#14141c}
+  #wallDimRow input[type=range]{flex:1;accent-color:#5b4bff}
+  #cachePanel{position:fixed;left:10px;right:10px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:130;background:#14141c;border:1px solid #2a2a3a;border-radius:12px;padding:12px;display:none;flex-direction:column;gap:8px;box-shadow:0 12px 40px #000a}
+  #cachePanel.on{display:flex}
+  #cachePanel .row{display:flex;gap:8px;flex-wrap:wrap}
+  #cachePanel button{flex:1;min-width:120px}
+
+  /* keep overlays full screen (the body > * rule was overriding position:fixed) */
+  body > #viewer,body > #reels,body > #wallView,body > #phView,body > #photosPane,body > #linksPane,body > #sitePane,body > #cachePanel{position:fixed}
+  .card{touch-action:manipulation}
+  .card .fs{left:42px;opacity:.85}
+  .card .b::before{content:"";position:absolute;inset:-6px}
+</style>
+</head>
+<body>
+<div id="appWall" aria-hidden="true"></div>
+<header>
+  <h1>My Videos</h1>
+  <nav><a href="#/" id="nAll">All</a><a href="#/fire" id="nFire">&#10084;&#65039;&#8205;&#128293;</a><a href="#/stars13" id="nS13">1-3&#9733;</a><a href="#/stars4" id="nS4">4&#9733;</a><a href="#/stars5" id="nS5">5&#9733;</a><a href="#/clips" id="nClips">&#127916; Clips</a><a href="#/site" id="nSite">&#127760; Site</a><a href="#/links" id="nLinks">Online vids</a><a href="#/photos" id="nPhotos">&#128247; Photos</a><a href="#/mini" id="nMini">5-Min</a><a id="nDl" role="button">&#11015;&#65039; Downloads</a></nav>
+  <button id="collapseBtn" title="Minimize header">&#9660;</button>
+  <button id="dimBtn" title="Privacy dim">&#128584;</button>
+  <button id="refreshBtn" title="Refresh app">&#8635;</button>
+  <button id="pagesBtn" title="Pages mode">Pages</button>
+  <button id="cacheBtn" title="Cache">Cache</button>
+  <button id="shuffleBtn" title="Shuffle">&#128256;</button>
+  <button id="selBtn">Select</button>
+  <button class="pri" id="addBtn">+ Add</button><input id="file" type="file" accept="video/*,image/*" multiple class="vh">
+  <button class="pri" id="anyBtn">+ Files</button><input id="fileAny" type="file" multiple class="vh">
+  <button class="pri" id="dirBtn">+ Folder</button><input id="fileDir" type="file" webkitdirectory multiple class="vh">
+  <button id="bkBtn">Backup</button>
+  <button class="pri" id="rsBtn">Restore</button><input id="bkFile" type="file" multiple class="vh">
+  <div id="selbar" hidden>
+    <span class="cnt" id="selCount">0 selected</span>
+    <button id="selTrim" class="go">Auto-trim 10s</button>
+    <button id="selTrimLong" class="go">Auto-trim long</button>
+    <button id="selAll">All</button>
+    <select id="selRate"><option value="">Rate…</option><option value="1">&#9733; 1</option><option value="2">&#9733; 2</option><option value="3">&#9733; 3</option><option value="4">&#9733; 4</option><option value="5">&#9733; 5</option><option value="clear">Clear</option></select>
+    <button id="selPin">&#128204;</button>
+    <button id="selFire">&#10084;&#65039;&#8205;&#128293;</button>
+    <button id="selBk">Backup</button>
+    <button id="selDel" class="danger">Delete</button>
+  </div>
+</header>
+<div id="status"></div>
+<div id="cachePanel">
+  <div id="cacheInfo">Measuring storage…</div>
+  <div class="row"><button id="cacheRefresh">Refresh size</button><button id="cacheClearSw">Clear app shell cache</button></div>
+  <div class="row"><button id="cacheClearLarge" class="danger">Remove largest videos…</button><button id="cacheClose">Close</button></div>
+</div>
+<div id="empty" hidden></div>
+<main id="main"></main>
+<div id="pageBar"><button id="pagePrev">&#8592;</button><span id="pageInfo">1 / 1</span><button id="pageNext">&#8594;</button><button id="pageExit">Exit pages</button></div>
+
+<div id="photosPane" hidden>
+  <div id="phBar"><button id="phSel">Select</button><button id="phWall" class="pri">Make collage</button><button id="phSetWall">Set as app wallpaper</button><button id="phClearWall">Clear wallpaper</button><span id="phCount"></span></div>
+  <div id="wallDimRow"><label>Wallpaper dim</label><input id="wallDim" type="range" min="0" max="100" value="55"><span id="wallDimVal">55%</span></div>
+  <div id="phGrid"></div>
+  <div id="phEmpty" hidden>No photos yet. Tap + Add to bring in photos from your gallery, or open a video and tap &#128247; to capture a frame.</div>
+</div>
+<div id="wallView" hidden>
+  <img id="wallImg" alt="">
+  <div class="phBtns"><button id="wallShare" class="pri">Share / Save to Photos</button><button id="wallSave">Keep in app</button><button id="wallClose">Close</button></div>
+</div>
+<div id="phView" hidden>
+  <img id="phImg" alt="">
+  <div class="phBtns"><button id="phShare" class="pri">Share / Save</button><button id="phDel" class="danger">Delete</button><button id="phClose">Close</button></div>
+</div>
+
+<div id="linksPane" hidden>
+  <div id="linksList">
+    <form id="linkForm"><input id="linkIn" type="text" inputmode="url" placeholder="Paste a link (or several)" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="pri" type="submit">Save</button></form>
+    <ul id="linkUl"></ul>
+    <div id="linkEmpty" hidden>No links yet. Paste one above.</div>
+    <div id="linkHint">Tap a link to open it in the app's browser sheet (tap Done to come back). The &#9645; button tries a preview inside the app, which only works on sites that allow it.</div>
+  </div>
+  <div id="linkView" hidden>
+    <div class="sbar"><button id="lvBack">&#8592; List</button><span id="lvUrl"></span><a id="lvOpen" target="_blank" rel="noopener">Open in app browser</a></div>
+    <iframe id="lvFrame" allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe>
+  </div>
+</div>
+
+<div id="sitePane" hidden>
+  <div class="sbar"><span id="siteUrlLabel"></span><button id="siteReload">Reload</button><button id="siteSave" class="pri">&#11015; Save video</button><button id="siteChange">Change URL</button><a id="siteOpen" target="_blank" rel="noopener">Open in Safari</a></div>
+  <div id="siteOffline" hidden>You're offline. This tab needs an internet connection; the video tabs work without one.</div>
+  <iframe id="siteFrame" allow="fullscreen; autoplay; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
+
+<div id="reels" hidden>
+  <video id="rvid" playsinline muted></video>
+  <button id="reelsBack">&#8592; Back</button>
+  <button id="reelsX" title="Close">&#10005;</button>
+  <div id="reelHint">Swipe up for next &middot; swipe sideways also works &middot; X to exit</div>
+  <div class="meta"><span id="reelName"></span><button id="reelSnap" title="Capture photo">&#128247;</button><button id="reelDel" class="danger">Delete clip</button></div>
+</div>
+
+<div id="viewer">
+  <video id="vid" controls playsinline muted></video>
+  <div id="trimPanel" hidden>
+    <div id="tl"></div>
+    <div class="row"><label>Start<input id="rs" type="range" min="0" step="0.1" value="0"></label><button id="setS">Use current</button></div>
+    <div class="row"><label>End<input id="re" type="range" min="0" step="0.1" value="0"></label><button id="setE">Use current</button></div>
+    <div class="row"><button id="saveTrim">Save trim</button><button id="clipTrim" class="pri">&#127916; Save clip (max 30s)</button><button id="resetTrim">Reset</button></div>
+  </div>
+  <div id="editPanel" hidden>
+    <div id="edTl"></div>
+    <div class="row"><label>Brightness<input id="edB" type="range" min="0.5" max="1.7" step="0.01" value="1"></label></div>
+    <div class="row"><label>Contrast<input id="edC" type="range" min="0.6" max="1.7" step="0.01" value="1"></label></div>
+    <div class="row"><label>Color<input id="edS" type="range" min="0" max="2" step="0.01" value="1"></label></div>
+    <div class="row"><button id="edAuto" class="pri">&#10024; Auto enhance</button><button id="edSave">Save</button><button id="edReset">Reset</button></div>
+  </div>
+  <div id="bar">
+    <span class="name" id="vname"></span>
+    <button id="swipeBtn"></button>
+    <select id="rateSel"><option value="0">Rate…</option><option value="1">&#9733; 1 star</option><option value="2">&#9733; 2 stars</option><option value="3">&#9733; 3 stars</option><option value="4">&#9733; 4 stars</option><option value="5">&#9733; 5 stars</option></select>
+    <button id="pvHere">Preview here</button>
+    <button id="pvClearOne" hidden>Clear preview</button>
+    <button id="snapBtn" title="Capture photo">&#128247;</button>
+    <button id="miniBtn" title="Save a real 5-minute copy from here">&#9986; 5-min cut</button>
+    <button id="trimBtn">&#9986; Trim</button>
+    <button id="editBtn">&#127912; Edit</button>
+    <button id="clipHere" class="pri">&#127916; 30s clip</button>
+    <button id="auto10">Auto-trim 10s</button>
+    <button id="autoLong">Auto-trim long</button>
+    <button id="save">Save copy</button>
+    <button id="del" class="danger">Delete</button>
+    <button id="close">Close</button>
+  </div>
+</div>
+
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(()=>{});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => { if (!ok) console.log("Persistent storage not granted yet"); });
+
+const DB = "videogallery", STORE = "videos", CLIPS = "clips", PHOTOS = "photos", MINIS = "minis";
+const openDb = () => new Promise((res, rej) => {
+  const r = indexedDB.open(DB, 4);
+  r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: "id", autoIncrement: true }); if (!d.objectStoreNames.contains(CLIPS)) d.createObjectStore(CLIPS, { keyPath: "id", autoIncrement: true }); if (!d.objectStoreNames.contains(PHOTOS)) d.createObjectStore(PHOTOS, { keyPath: "id", autoIncrement: true }); if (!d.objectStoreNames.contains(MINIS)) d.createObjectStore(MINIS, { keyPath: "id", autoIncrement: true }); };
+  r.onsuccess = () => { const d = r.result; d.onclose = () => { dbp = openDb(); }; d.onversionchange = () => d.close(); res(d); };
+  r.onerror = () => rej(r.error);
+});
+let dbp = openDb();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const old = dbp; dbp = openDb(); old.then(d => { try { d.close(); } catch {} }).catch(() => {});
+});
+const tx = async (mode, fn) => {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(STORE, mode), s = t.objectStore(STORE), out = fn(s);
+    t.oncomplete = () => res(out && out.result);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+};
+const ctx = async (mode, fn) => {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(CLIPS, mode), st = t.objectStore(CLIPS), out = fn(st);
+    t.oncomplete = () => res(out && out.result);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+};
+const ptx = async (mode, fn) => {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(PHOTOS, mode), st = t.objectStore(PHOTOS), out = fn(st);
+    t.oncomplete = () => res(out && out.result);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+};
+const mtx = async (mode, fn) => {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(MINIS, mode), st = t.objectStore(MINIS), out = fn(st);
+    t.oncomplete = () => res(out && out.result);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+};
+const allMinis = () => mtx("readonly", st => st.getAll());
+const addMini = rec => mtx("readwrite", st => st.add(rec));
+const delMini = id => mtx("readwrite", st => st.delete(id));
+async function patchMini(id, patch) {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(MINIS, "readwrite"), st = t.objectStore(MINIS), g = st.get(id);
+    g.onsuccess = () => { if (g.result) st.put({ ...g.result, ...patch }); };
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+}
+const allPhotos = () => ptx("readonly", st => st.getAll());
+const addPhoto = rec => ptx("readwrite", st => st.add(rec));
+const delPhoto = id => ptx("readwrite", st => st.delete(id));
+const allClips = () => ctx("readonly", st => st.getAll());
+const addClip = rec => ctx("readwrite", st => st.add(rec));
+const delClip = id => ctx("readwrite", st => st.delete(id));
+async function delClipsOf(ids) {
+  const set = new Set(ids), all = await allClips();
+  for (const c of all) if (set.has(c.srcId)) await delClip(c.id);
+}
+const addVideo = rec => tx("readwrite", s => s.add(rec));
+const allVideos = () => tx("readonly", s => s.getAll());
+const getVideo = id => tx("readonly", s => s.get(id));
+const delVideo = id => tx("readwrite", s => s.delete(id));
+async function patchMany(patches) {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const t = db.transaction(STORE, "readwrite"), s = t.objectStore(STORE);
+    for (const [id, patch] of patches) {
+      const g = s.get(id);
+      g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); };
+    }
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+}
+
+async function copyBlob(f, type) {
+  const parts = [], STEP = 8 * 1048576;
+  for (let i = 0; i < f.size; i += STEP) parts.push(new Blob([await f.slice(i, i + STEP).arrayBuffer()]));
+  return new Blob(parts, { type });
+}
+
+function makeThumb(file, mid) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true; v.preload = "metadata"; v.playsInline = true; v.src = url;
+    const done = data => { URL.revokeObjectURL(url); resolve(data); };
+    const timer = setTimeout(() => done(null), 8000);
+    v.onloadedmetadata = () => { const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 2; v.currentTime = (typeof mid === "number" && mid > 0 && mid < d) ? mid : d / 2; };
+    v.onseeked = () => {
+      try {
+        const c = document.createElement("canvas");
+        const w = 480, h = Math.round(w * (v.videoHeight || 9) / (v.videoWidth || 16));
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(v, 0, 0, w, h);
+        clearTimeout(timer);
+        c.toBlob(b => done(b), "image/jpeg", 0.75);
+      } catch { done(null); }
+    };
+    v.onerror = () => { clearTimeout(timer); done(null); };
+  });
+}
+
+const main = document.getElementById("main");
+const empty = document.getElementById("empty");
+const statusEl = document.getElementById("status");
+let urls = [], cache = [];
+const ord = v => (v.order ?? -v.added);
+const byOrd = (a, b) => ord(a) - ord(b);
+const frontOrder = () => Math.min(0, ...cache.map(ord)) - 1;
+
+const io = new IntersectionObserver(entries => {
+  for (const en of entries) {
+    const vEl = en.target.querySelector("video"), rec = en.target._rec;
+    if (!vEl || !rec || en.target.classList.contains("dragging")) continue;
+    if (en.isIntersecting) {
+      vEl._want = true;
+      if (!vEl._url) {
+        vEl._ready = false;
+        vEl._url = URL.createObjectURL(rec.blob);
+        const t0 = rec.previewStart != null ? rec.previewStart : (rec.trimStart || 0);
+        vEl.src = vEl._url + (t0 > 0 ? "#t=" + t0 : "");
+        vEl.preload = "auto"; vEl.load(); if (!vEl._hold) vEl.play().catch(() => {});
+      } else if (vEl.paused && (!vEl._hold || vEl._tap)) vEl.play().catch(() => {});
+    } else {
+      vEl._want = false; vEl._tap = false;
+      vEl.pause();
+      // Keep source while near viewport to avoid black flash on scroll; only unload far away
+      const r = en.boundingClientRect;
+      const far = r.bottom < -innerHeight * 0.75 || r.top > innerHeight * 1.75;
+      if (far && vEl._url) {
+        vEl.removeAttribute("src"); vEl.load();
+        URL.revokeObjectURL(vEl._url); vEl._url = null; vEl._ready = false;
+      }
+    }
+  }
+}, { threshold: 0.05, rootMargin: "120% 0px 120% 0px" });
+
+const VIEWS = {
+  "#/stars13": { test: v => v.rating >= 1 && v.rating <= 3, nav: "nS13", msg: "No 1-3 star videos yet. Rate one in the player." },
+  "#/stars4": { test: v => v.rating === 4, nav: "nS4", msg: "No 4 star videos yet. Rate one in the player." },
+  "#/stars5": { test: v => v.rating === 5, nav: "nS5", msg: "No 5 star videos yet. Rate one in the player." },
+  "#/fire": { key: "fire", nav: "nFire", msg: "Nothing here yet. Tap the \u2764\uFE0F\u200D\u{1F525} on any video." }
+};
+
+let orient = {};
+try { orient = JSON.parse(localStorage.getItem("orient") || "{}"); } catch {}
+function noteOrient(id, el, card, rec) {
+  if (!el.videoWidth) return;
+  const vt = el.videoHeight > el.videoWidth;
+  if (!(rec && rec.shape)) card.classList.toggle("vert", vt);
+  if (orient[id] !== vt) { orient[id] = vt; try { localStorage.setItem("orient", JSON.stringify(orient)); } catch {} }
+}
+function makeCard(v) {
+  const d = document.createElement("div");
+  d.className = "card" + ((v.size ? v.size === 2 : v.fire) ? " big" : "") + ((v.shape ? v.shape === "vert" : orient[v.id]) ? " vert" : "") + (selected.has(v.id) ? " sel" : "");
+  d._rec = v;
+  d.oncontextmenu = e => e.preventDefault();
+  const el = document.createElement("video");
+  el.muted = true; el.loop = true; el.playsInline = true; el.preload = "none";
+  el.setAttribute("muted", ""); el.setAttribute("playsinline", "");
+  const go = () => {
+    if (!el._want) return;
+    if (el._ps != null && Math.abs(el.currentTime - el._ps) > 0.5) return;
+    if (el._tap) { el.play().catch(() => {}); return; }
+    if (el._primed) return;
+    el._primed = true; // show the frame at the preview spot, then hold it
+    el.play().then(() => { if (!el._tap) { el.pause(); el.currentTime = el._ps || 0; } }).catch(() => {});
+  };
+  el._hold = true;
+  el.addEventListener("loadedmetadata", () => {
+    el._primed = false;
+    noteOrient(v.id, el, d, v);
+    el._ps = previewStart(v, el.duration);
+    if (Math.abs(el.currentTime - el._ps) > 0.5) el.currentTime = el._ps; else go();
+  });
+  el.addEventListener("seeked", go);
+  el.addEventListener("loadeddata", go);
+  el.addEventListener("canplay", go);
+  el.addEventListener("stalled", () => { if (el._want) el.load(); });
+  el.addEventListener("playing", () => { el._ready = true; });
+  el.addEventListener("timeupdate", () => {
+    if (!el._ready) return;
+    const ps = el._ps || 0, e0 = v.trimEnd;
+    if ((e0 && el.currentTime >= e0) || el.currentTime < ps - 0.3) el.currentTime = ps;
+  });
+  if (v.edit) el.style.filter = filt(v.edit);
+  if (v.thumb) { const u = URL.createObjectURL(v.thumb); urls.push(u); el.poster = u; }
+  const t = document.createElement("div");
+  t.className = "t"; t.textContent = v.name + ((v.trimStart || v.trimEnd) ? "  \u2702" : "");
+  const pin = document.createElement("button");
+  pin.className = "b pin" + (v.pinned ? " on" : ""); pin.textContent = "\u{1F4CC}"; pin.title = "Pin";
+  pin.onclick = e => { e.stopPropagation(); toggle(v, "pinned"); };
+  const chk = document.createElement("div"); chk.className = "chk";
+  const mk = (key, cls, icon) => {
+    const b = document.createElement("button");
+    b.className = "b " + cls + (v[key] ? " on" : ""); b.textContent = icon;
+    b.onclick = e => { e.stopPropagation(); toggle(v, key); };
+    return b;
+  };
+  const fire = mk("fire", "fire", "\u2764\uFE0F\u200D\u{1F525}");
+  const shp = document.createElement("button");
+  shp.className = "b shp" + (v.shape ? " on" : "");
+  shp.textContent = v.shape === "vert" ? "\u25AF" : v.shape === "land" ? "\u25AD" : "A";
+  shp.title = "Shape: auto / landscape / vertical";
+  shp.onclick = e => { e.stopPropagation(); const nx = !v.shape ? "land" : v.shape === "land" ? "vert" : null; toggleVal(v, { shape: nx }); };
+  const siz = document.createElement("button");
+  const isBig = d.classList.contains("big");
+  siz.className = "b siz" + (isBig ? " on" : ""); siz.textContent = isBig ? "2\u00D7" : "1\u00D7"; siz.title = "Size 1x / 2x";
+  siz.onclick = e => { e.stopPropagation(); toggleVal(v, { size: d.classList.contains("big") ? 1 : 2 }); };
+  const openFull = () => { main.querySelectorAll(".card video").forEach(x => { x._tap = false; x.pause(); }); openViewer(v.id); };
+  const fs = document.createElement("button");
+  fs.className = "b fs"; fs.title = "Full screen"; fs.setAttribute("aria-label", "Open " + v.name + " full screen");
+  fs.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  fs.onclick = e => { e.stopPropagation(); if (!selectMode) openFull(); };
+  d.append(el, t, pin, fs, shp, siz, fire, chk);
+  const rate = document.createElement("select");
+  rate.className = "rate" + (v.rating ? "" : " none"); rate.title = "Rating";
+  [["0", "\u2606"], ["1", "\u26051"], ["2", "\u26052"], ["3", "\u26053"], ["4", "\u26054"], ["5", "\u26055"]].forEach(([val, lab]) => rate.add(new Option(lab, val)));
+  rate.value = String(v.rating || 0);
+  rate.onclick = e => e.stopPropagation();
+  rate.onchange = async e => {
+    e.stopPropagation();
+    await patchMany([[v.id, { rating: +rate.value || null }]]);
+    render();
+  };
+  d.appendChild(rate);
+  // Taps are read from pointer events because iOS Safari can drop or delay the second click of a double tap.
+  let down = null;
+  d.addEventListener("pointerdown", e => { down = e.target.closest("button,select") ? null : { x: e.clientX, y: e.clientY }; });
+  d.addEventListener("pointercancel", () => { down = null; });
+  d.addEventListener("pointerup", e => {
+    const p = down; down = null;
+    if (!p || drag || suppressClick || e.button > 0) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+    if (selectMode) { toggleSel(d, v.id); return; }
+    const now = Date.now(), twice = now - (d._last || 0) < 420;
+    d._last = twice ? 0 : now;
+    if (twice) { openFull(); return; }
+    const start = !el._tap;
+    main.querySelectorAll(".card video").forEach(x => { if (x._hold) { x._tap = false; x.pause(); } });
+    if (start) { el._tap = true; el.play().catch(() => {}); }
+  });
+  attachDrag(d);
+  return d;
+}
+
+function addSection(title, list, forceBig) {
+  if (!list.length) return;
+  const sec = document.createElement("section");
+  sec.className = "section";
+  if (title) { const h = document.createElement("h2"); h.textContent = title; sec.appendChild(h); }
+  const g = document.createElement("div");
+  g.className = "grid";
+  for (const v of list) {
+    const c = makeCard(v);
+    if (forceBig && v.size !== 1) c.classList.add("big");
+    g.appendChild(c); io.observe(c);
+  }
+  sec.appendChild(g);
+  main.appendChild(sec);
+}
+
+async function render() {
+  io.disconnect();
+  main.querySelectorAll("video").forEach(v => { if (v._url) URL.revokeObjectURL(v._url); });
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  cache = (await allVideos()).sort(byOrd);
+  main.innerHTML = "";
+  // pages only apply to main video grids
+  if (/#\/(clips|site|links|photos|mini)/.test(location.hash)) paintPageBar(0, 0, 0);
+  const inMini = location.hash === "#/mini";
+  document.getElementById("nMini").classList.toggle("on", inMini);
+  const inPhotos = location.hash === "#/photos";
+  document.getElementById("nPhotos").classList.toggle("on", inPhotos);
+  if (inPhotos) { closeReel(); hideSite(); hideLinks(); ["nAll", "nFire", "nS13", "nS4", "nS5", "nClips", "nSite", "nLinks"].forEach(i => document.getElementById(i).classList.remove("on")); empty.hidden = true; showPhotos(); return; }
+  hidePhotos();
+  const inLinks = location.hash === "#/links";
+  document.getElementById("nLinks").classList.toggle("on", inLinks);
+  if (inLinks) { closeReel(); hideSite(); hidePhotos(); ["nAll", "nFire", "nS13", "nS4", "nS5", "nClips", "nSite"].forEach(i => document.getElementById(i).classList.remove("on")); empty.hidden = true; showLinks(); return; }
+  hideLinks();
+  const inClips = location.hash === "#/clips";
+  document.getElementById("nClips").classList.toggle("on", inClips);
+  const inSite = location.hash === "#/site";
+  document.getElementById("nSite").classList.toggle("on", inSite);
+  if (inSite) { closeReel(); ["nAll", "nFire", "nS13", "nS4", "nS5", "nClips"].forEach(i => document.getElementById(i).classList.remove("on")); empty.hidden = true; showSite(); return; }
+  hideSite();
+  if (inMini) { ["nAll", "nFire", "nS13", "nS4", "nS5", "nClips", "nSite", "nLinks", "nPhotos"].forEach(i => document.getElementById(i).classList.remove("on")); await renderMiniGrid(); return; }
+  if (inClips) { ["nAll", "nFire", "nS13", "nS4", "nS5"].forEach(i => document.getElementById(i).classList.remove("on")); await renderClipGrid(); return; }
+  closeReel();
+  const view = VIEWS[location.hash];
+  document.getElementById("nAll").classList.toggle("on", !view);
+  for (const h in VIEWS) document.getElementById(VIEWS[h].nav).classList.toggle("on", VIEWS[h] === view);
+  if (view) {
+    let list = cache.filter(v => view.test ? view.test(v) : v[view.key]);
+    if (pagesOn) {
+      const cap = pageCapacity();
+      const pages = Math.max(1, Math.ceil(list.length / cap));
+      if (pageIdx >= pages) pageIdx = pages - 1;
+      if (pageIdx < 0) pageIdx = 0;
+      const slice = list.slice(pageIdx * cap, pageIdx * cap + cap);
+      addSection("", slice, true);
+      paintPageBar(list.length, pageIdx, pages);
+      empty.hidden = list.length > 0;
+      empty.textContent = view.msg;
+    } else {
+      paintPageBar(0, 0, 0);
+      addSection("", list, true);
+      empty.hidden = list.length > 0;
+      empty.textContent = view.msg;
+    }
+  } else if (pagesOn) {
+    // Flat paged list (keep pinned first, then fire, then rest)
+    const pinned = cache.filter(v => v.pinned);
+    const favs = cache.filter(v => v.fire && !v.pinned);
+    const rest = cache.filter(v => !v.fire && !v.pinned);
+    const list = [...pinned, ...favs, ...rest];
+    const cap = pageCapacity();
+    const pages = Math.max(1, Math.ceil(list.length / cap) || 1);
+    if (pageIdx >= pages) pageIdx = pages - 1;
+    if (pageIdx < 0) pageIdx = 0;
+    const slice = list.slice(pageIdx * cap, pageIdx * cap + cap);
+    addSection("", slice, true);
+    paintPageBar(list.length, pageIdx, pages);
+    empty.hidden = list.length > 0;
+    empty.textContent = "No videos yet. Tap + Add.";
+  } else {
+    paintPageBar(0, 0, 0);
+    const pinned = cache.filter(v => v.pinned);
+    const favs = cache.filter(v => v.fire && !v.pinned);
+    const rest = cache.filter(v => !v.fire && !v.pinned);
+    const multi = (pinned.length ? 1 : 0) + (favs.length ? 1 : 0) + (rest.length ? 1 : 0) > 1;
+    addSection(multi || pinned.length ? "\u{1F4CC} Pinned" : "", pinned);
+    addSection(multi || favs.length ? "\u2764\uFE0F\u200D\u{1F525}" : "", favs, true);
+    addSection(multi ? "All videos" : "", rest);
+    empty.hidden = cache.length > 0;
+    empty.textContent = 'No videos yet. Tap "+ Add" and select as many as you like.';
+  }
+}
+addEventListener("hashchange", render);
+
+async function toggleVal(v, patch) { await patchMany([[v.id, patch]]); render(); }
+async function toggle(v, key) {
+  const on = !v[key];
+  const patch = { [key]: on };
+  if (on && (key === "fire" || key === "pinned")) patch.order = frontOrder();
+  await patchMany([[v.id, patch]]);
+  render();
+}
+
+/* ---------- press & hold to move ---------- */
+let suppressClick = false, pressTimer = null, drag = null, lastPt = { x: 0, y: 0 }, pressStart = null;
+
+function attachDrag(card) {
+  card.addEventListener("pointerdown", e => {
+    if (selectMode || e.button > 0 || e.target.closest("button,select")) return;
+    pressStart = { x: e.clientX, y: e.clientY };
+    lastPt = { x: e.clientX, y: e.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => startDrag(card), 400);
+  });
+}
+function startDrag(card) {
+  pressTimer = null;
+  const r = card.getBoundingClientRect();
+  const ph = document.createElement("div");
+  ph.className = "ph" + (card.classList.contains("big") ? " big" : "") + (card.classList.contains("vert") ? " vert" : "");
+  card.after(ph);
+  drag = { card, ph, grid: card.parentElement, ox: pressStart.x - r.left, oy: pressStart.y - r.top };
+  card.style.left = r.left + "px"; card.style.top = r.top + "px";
+  card.style.width = r.width + "px"; card.style.height = r.height + "px";
+  card.classList.add("dragging");
+  if (navigator.vibrate) navigator.vibrate(25);
+  scrollLoop();
+}
+function placeDrag() {
+  if (!drag) return;
+  const { card, ph, grid, ox, oy } = drag;
+  card.style.left = (lastPt.x - ox) + "px";
+  card.style.top = (lastPt.y - oy) + "px";
+  for (const c of grid.querySelectorAll(".card:not(.dragging)")) {
+    const r = c.getBoundingClientRect();
+    if (lastPt.x >= r.left && lastPt.x <= r.right && lastPt.y >= r.top && lastPt.y <= r.bottom) {
+      const before = lastPt.x < r.left + r.width / 2;
+      const ref = before ? c : c.nextSibling;
+      if (ref !== ph && ph.nextSibling !== ref) grid.insertBefore(ph, ref);
+      break;
+    }
+  }
+}
+function scrollLoop() {
+  if (!drag) return;
+  if (lastPt.y < 90) scrollBy(0, -12);
+  else if (lastPt.y > innerHeight - 90) scrollBy(0, 12);
+  placeDrag();
+  requestAnimationFrame(scrollLoop);
+}
+async function endDrag() {
+  const { card, ph, grid } = drag;
+  drag = null;
+  ph.replaceWith(card);
+  card.classList.remove("dragging");
+  card.style.left = card.style.top = card.style.width = card.style.height = "";
+  suppressClick = true; setTimeout(() => suppressClick = false, 80);
+  const cards = [...grid.querySelectorAll(".card")];
+  const slots = cards.map(c => ord(c._rec)).sort((a, b) => a - b);
+  const patches = cards.map((c, i) => { c._rec.order = slots[i]; return [c._rec.id, { order: slots[i] }]; });
+  await patchMany(patches);
+}
+addEventListener("pointermove", e => {
+  lastPt = { x: e.clientX, y: e.clientY };
+  if (pressTimer && pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+    clearTimeout(pressTimer); pressTimer = null;
+  }
+  if (drag) placeDrag();
+});
+const release = () => { clearTimeout(pressTimer); pressTimer = null; if (drag) endDrag(); };
+addEventListener("pointerup", release);
+addEventListener("pointercancel", release);
+document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
+
+/* ---------- add videos ---------- */
+const VID_EXT = /\.(mp4|mov|m4v|webm|mkv|3gp|avi|mts)$/i, IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i;
+const EXT_MIME = { mov: "video/quicktime", m4v: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", "3gp": "video/3gpp", avi: "video/x-msvideo", mts: "video/mp2t",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif", avif: "image/avif", bmp: "image/bmp" };
+const isVidFile = f => f.type.startsWith("video/") || (!f.type.startsWith("image/") && VID_EXT.test(f.name));
+const isImgFile = f => f.type.startsWith("image/") || IMG_EXT.test(f.name);
+const fileMime = f => f.type || EXT_MIME[(f.name.split(".").pop() || "").toLowerCase()] || (isImgFile(f) ? "image/jpeg" : "video/mp4");
+const saveErr = err => err && err.name === "QuotaExceededError" ? "phone storage for this app is full" :
+  err && err.name === "NotReadableError" ? "the phone stopped sharing the file; pick it again" :
+  (err && err.name || "error") + (err && err.message ? ": " + err.message : "");
+async function storeFile(f, build, add) {
+  try { return [await add(build(f)), f]; }
+  catch {
+    // iOS Photos picker files often can't be stored directly; an in-memory copy usually can.
+    const copy = await copyBlob(f, fileMime(f));
+    return [await add(build(copy)), copy];
+  }
+}
+document.getElementById("file").onchange = async e => {
+  const input = e.target, picked = [...input.files];
+  if (!picked.length) { statusEl.textContent = "No files came back from the picker."; return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const vids = picked.filter(isVidFile), imgs = picked.filter(f => !isVidFile(f) && isImgFile(f));
+  const files = [...vids, ...imgs];
+  const added = [], failed = [];
+  let n = 0, photosAdded = 0;
+  if (!files.length) statusEl.textContent = "The picker returned " + picked.length + " file(s) but none were videos or photos: " + picked.map(x => x.name + " [" + (x.type || "unknown") + "]").join(", ");
+  for (const f of files) {
+    const video = isVidFile(f);
+    statusEl.textContent = `Saving ${++n} of ${files.length}: ${f.name}`;
+    if (!f.size) { failed.push(f.name + " (0 bytes: still downloading from iCloud? open it in Photos first)"); continue; }
+    const now = Date.now();
+    try {
+      if (video) {
+        const [id, blob] = await storeFile(f, blob => ({ name: f.name, type: fileMime(f), blob, thumb: null, added: now, order: -now - n, fav: false, pinned: false }), addVideo);
+        added.push([id, blob]);
+      } else {
+        await storeFile(f, blob => ({ blob, added: now, from: f.name }), addPhoto);
+        photosAdded++;
+      }
+    } catch (err) {
+      failed.push(f.name + " (" + saveErr(err) + ")");
+      if (err && err.name === "QuotaExceededError") { failed.push(`${files.length - n} more skipped`); break; }
+    }
+  }
+  input.value = "";
+  if (!files.length) return;
+  await render();
+  let k = 0;
+  for (const [id, f] of added) {
+    statusEl.textContent = `Saved ${added.length}. Making previews ${++k} of ${added.length}...`;
+    const thumb = await makeThumb(f);
+    if (thumb) await patchMany([[id, { thumb }]]);
+    if (k % 5 === 0) render();
+  }
+  statusEl.textContent = `Added ${added.length} video${added.length === 1 ? "" : "s"}` + (photosAdded ? ` and ${photosAdded} photo${photosAdded === 1 ? "" : "s"} (see the Photos tab)` : "") + "." + (failed.length ? ` Could not save: ${failed.join(", ")}. Try fewer at a time or free up phone storage.` : "");
+  render();
+};
+document.getElementById("fileDir").onchange = document.getElementById("file").onchange;
+document.getElementById("fileAny").onchange = document.getElementById("file").onchange;
+[["addBtn", "file"], ["anyBtn", "fileAny"], ["dirBtn", "fileDir"], ["rsBtn", "bkFile"]].forEach(([b, i]) => { document.getElementById(b).onclick = () => { statusEl.textContent = "Opening picker..."; document.getElementById(i).click(); }; });
+statusEl.textContent = "App version 2026-12-21 o ready.";
+(async () => {
+  if (!("serviceWorker" in navigator)) { statusEl.textContent += " Offline mode is not supported here."; return; }
+  try {
+    await navigator.serviceWorker.ready;
+    const keys = await caches.keys(); let ok = false;
+    for (const k of keys) { const c = await caches.open(k); if (await c.match("./index.html")) ok = true; }
+    statusEl.textContent += ok ? " Offline ready \u2713" : " Offline: not saved yet. Stay online and reopen the app once.";
+  } catch { statusEl.textContent += " Offline setup failed."; }
+})();
+addEventListener("error", e => { statusEl.textContent = "Error: " + (e.message || "unknown") + (e.lineno ? " (line " + e.lineno + ")" : ""); });
+addEventListener("unhandledrejection", e => { statusEl.textContent = "Error: " + (e.reason && (e.reason.name + " " + (e.reason.message || "")) || "unknown"); });
+
+/* ---------- full viewer ---------- */
+const viewer = document.getElementById("viewer"), vid = document.getElementById("vid");
+let current = null, currentUrl = null, posterUrl = null, viewerIds = [];
+async function openViewer(id) {
+  if (!viewer.classList.contains("open")) viewerIds = [...main.querySelectorAll(".card")].map(c => c._rec.id);
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  if (posterUrl) URL.revokeObjectURL(posterUrl);
+  posterUrl = null;
+  document.getElementById("trimPanel").hidden = true; panelOpen = false;
+  current = await getVideo(id);
+  if (!current) return;
+  currentUrl = URL.createObjectURL(current.blob);
+  if (current.thumb) { posterUrl = URL.createObjectURL(current.thumb); vid.poster = posterUrl; } else vid.removeAttribute("poster");
+  vid.preload = "auto";
+  const t0 = current.previewStart != null ? current.previewStart : (current.trimStart || 0);
+  vid.src = currentUrl + (t0 > 0 ? "#t=" + t0 : "");
+  vid.style.filter = filt(current.edit); edPanel.hidden = true;
+  document.getElementById("vname").textContent = current.name;
+  document.getElementById("pvClearOne").hidden = current.previewStart == null;
+  document.getElementById("rateSel").value = String(current.rating || 0);
+  viewer.classList.add("open");
+  const seekTo = () => {
+    if (!isFinite(vid.duration)) return;
+    const ts = current.trimStart || 0, te = current.trimEnd || vid.duration;
+    let base = current.previewStart != null ? current.previewStart : ts;
+    if (!isFinite(base) || base < ts || base >= te - 0.5) base = ts;
+    if (Math.abs(vid.currentTime - base) > 0.35) vid.currentTime = base;
+  };
+  vid.onloadedmetadata = seekTo;
+  vid.onloadeddata = seekTo;
+}
+function closeViewer() {
+  edPanel.hidden = true; vid.style.filter = "";
+  document.getElementById("trimPanel").hidden = true; panelOpen = false;
+  vid.pause(); vid.removeAttribute("src"); vid.load();
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  if (posterUrl) URL.revokeObjectURL(posterUrl);
+  posterUrl = null; vid.removeAttribute("poster");
+  currentUrl = current = null;
+  viewer.classList.remove("open");
+}
+document.getElementById("close").onclick = closeViewer;
+addEventListener("keydown", e => { if (e.key === "Escape") closeViewer(); });
+document.getElementById("del").onclick = async () => {
+  if (current && confirm("Delete this video (and any clips made from it) from the app?")) {
+    await delClipsOf([current.id]); await delVideo(current.id); closeViewer(); render();
+  }
+};
+document.getElementById("save").onclick = () => {
+  if (!current) return;
+  const a = document.createElement("a");
+  a.href = currentUrl; a.download = current.name;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- trim ---------- */
+const $ = id => document.getElementById(id);
+const panel = $("trimPanel"), rs = $("rs"), re = $("re"), tl = $("tl");
+let panelOpen = false;
+const fmt = t => Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
+const syncLabel = () => { tl.textContent = `Start ${fmt(+rs.value)}  \u2013  End ${fmt(+re.value)}  (keeps ${fmt(Math.max(0, re.value - rs.value))})`; };
+function flash(msg) {
+  const n = $("vname"), old = current ? current.name : "";
+  n.textContent = msg; setTimeout(() => { if (current) n.textContent = old; }, 2200);
+}
+vid.addEventListener("loadedmetadata", () => {
+  if (current && current.trimStart && !panelOpen) vid.currentTime = current.trimStart;
+});
+vid.addEventListener("timeupdate", () => {
+  if (!current || panelOpen) return;
+  const s0 = current.trimStart || 0, e0 = current.trimEnd;
+  if (vid.currentTime < s0 - 0.1) vid.currentTime = s0;
+  if (e0 && vid.currentTime >= e0) { vid.pause(); vid.currentTime = e0; }
+});
+vid.addEventListener("play", () => {
+  if (!current || panelOpen) return;
+  const s0 = current.trimStart || 0, e0 = current.trimEnd;
+  if (e0 && vid.currentTime >= e0 - 0.05) vid.currentTime = s0;
+});
+$("trimBtn").onclick = () => {
+  if (!current) return;
+  if (panelOpen) { panel.hidden = true; panelOpen = false; return; }
+  const d = vid.duration;
+  if (!isFinite(d)) return;
+  rs.max = re.max = d;
+  rs.value = current.trimStart || 0; re.value = current.trimEnd || d;
+  panel.hidden = false; panelOpen = true; vid.pause(); syncLabel();
+};
+rs.oninput = () => { if (+rs.value > +re.value - 0.2) rs.value = +re.value - 0.2; vid.currentTime = +rs.value; syncLabel(); };
+re.oninput = () => { if (+re.value < +rs.value + 0.2) re.value = +rs.value + 0.2; vid.currentTime = +re.value; syncLabel(); };
+$("setS").onclick = () => { rs.value = Math.min(vid.currentTime, +re.value - 0.2); syncLabel(); };
+$("setE").onclick = () => { re.value = Math.max(vid.currentTime, +rs.value + 0.2); syncLabel(); };
+
+async function saveTrim(s, e) {
+  const d = vid.duration;
+  const start = s > 0.05 ? s : 0;
+  const end = (e && e < d - 0.05) ? e : null;
+  const thumb = await makeThumb(current.blob, (start + (end ?? d)) / 2);
+  const patch = { trimStart: start, trimEnd: end };
+  if (thumb) patch.thumb = thumb;
+  await patchMany([[current.id, patch]]);
+  Object.assign(current, patch);
+  if (thumb) { if (posterUrl) URL.revokeObjectURL(posterUrl); posterUrl = URL.createObjectURL(thumb); vid.poster = posterUrl; }
+  panel.hidden = true; panelOpen = false;
+  vid.currentTime = start;
+  render();
+}
+$("saveTrim").onclick = async () => { await saveTrim(+rs.value, +re.value); flash("Trim saved \u2713"); };
+$("resetTrim").onclick = async () => { await saveTrim(0, null); flash("Trim removed"); };
+$("auto10").onclick = async () => {
+  if (!current) return;
+  const d = vid.duration;
+  if (!isFinite(d) || d <= 10.5) { flash("Video is 10s or shorter"); return; }
+  const e = current.trimEnd && current.trimEnd > 10.5 ? current.trimEnd : null;
+  await saveTrim(10, e);
+  flash("First 10s trimmed \u2713");
+};
+
+/* ---------- privacy dim ---------- */
+(() => {
+  const paint = on => { document.body.classList.toggle("dim", on); $("dimBtn").classList.toggle("on", on); $("dimBtn").innerHTML = on ? "&#128065;" : "&#128584;"; };
+  let on = localStorage.getItem("dim") === "1"; paint(on);
+  $("dimBtn").onclick = () => { on = !on; localStorage.setItem("dim", on ? "1" : "0"); paint(on); };
+})();
+
+/* ---------- editor: brightness / contrast / color + auto enhance ---------- */
+const filt = e => e ? `brightness(${e.b}) contrast(${e.c}) saturate(${e.s})` : "";
+const edPanel = $("editPanel"), edB = $("edB"), edC = $("edC"), edS = $("edS");
+const edVals = () => ({ b: +edB.value, c: +edC.value, s: +edS.value });
+const edApply = () => { const e = edVals(); vid.style.filter = filt(e); $("edTl").textContent = `Brightness ${e.b.toFixed(2)}  Contrast ${e.c.toFixed(2)}  Color ${e.s.toFixed(2)}`; };
+[edB, edC, edS].forEach(x => x.oninput = edApply);
+const edSet = e => { edB.value = e.b; edC.value = e.c; edS.value = e.s; edApply(); };
+$("editBtn").onclick = () => {
+  if (!current) return;
+  if (!edPanel.hidden) { edPanel.hidden = true; vid.style.filter = filt(current.edit); return; }
+  edSet(current.edit || { b: 1, c: 1, s: 1 }); edPanel.hidden = false;
+};
+$("edReset").onclick = async () => { if (!current) return; edSet({ b: 1, c: 1, s: 1 }); await patchMany([[current.id, { edit: null }]]); current.edit = null; vid.style.filter = ""; flash("Edits removed"); render(); };
+$("edSave").onclick = async () => {
+  if (!current) return;
+  const e = edVals(), same = e.b === 1 && e.c === 1 && e.s === 1;
+  await patchMany([[current.id, { edit: same ? null : e }]]); current.edit = same ? null : e;
+  edPanel.hidden = true; flash("Edit saved \u2713"); render();
+};
+async function analyze(blob, ts, te) {
+  const url = URL.createObjectURL(blob), v = document.createElement("video");
+  v.muted = true; v.preload = "auto"; v.playsInline = true; v.src = url;
+  const wait = (ev, ms) => new Promise(r => { const t = setTimeout(r, ms); v.addEventListener(ev, () => { clearTimeout(t); r(); }, { once: true }); });
+  try {
+    await wait("loadedmetadata", 6000);
+    const d = isFinite(v.duration) ? v.duration : 0;
+    const a = Math.max(0, ts || 0), z = Math.min(te || d, d) || d;
+    const c = document.createElement("canvas"), W = 48, H = Math.max(8, Math.round(W * (v.videoHeight || 9) / (v.videoWidth || 16)));
+    c.width = W; c.height = H;
+    const cx = c.getContext("2d", { willReadFrequently: true }), ys = []; let chroma = 0, n = 0;
+    for (let i = 1; i <= 5; i++) {
+      v.currentTime = a + (z - a) * i / 6; await wait("seeked", 3000);
+      cx.drawImage(v, 0, 0, W, H);
+      const px = cx.getImageData(0, 0, W, H).data;
+      for (let p = 0; p < px.length; p += 4) {
+        const r = px[p], g = px[p + 1], b = px[p + 2];
+        ys.push(0.2126 * r + 0.7152 * g + 0.0722 * b); chroma += Math.max(r, g, b) - Math.min(r, g, b); n++;
+      }
+    }
+    if (!ys.length) return null;
+    ys.sort((x, y) => x - y);
+    const p2 = ys[Math.floor(ys.length * 0.02)] / 255, p98 = ys[Math.floor(ys.length * 0.98)] / 255;
+    const mean = ys.reduce((t, y) => t + y, 0) / ys.length / 255, ch = chroma / n / 255;
+    return { p2, p98, mean, ch };
+  } finally { URL.revokeObjectURL(url); }
+}
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+$("edAuto").onclick = async () => {
+  if (!current) return;
+  const btn = $("edAuto"); btn.disabled = true; btn.textContent = "Analyzing\u2026";
+  try {
+    const st = await analyze(current.blob, current.trimStart || 0, current.trimEnd || vid.duration);
+    if (!st) { flash("Could not analyze this video"); return; }
+    const range = Math.max(0.2, st.p98 - st.p2);
+    const c = clamp(0.86 / range, 0.9, 1.45);
+    const meanAfter = (st.mean - 0.5) * c + 0.5;
+    const b = clamp(0.47 / Math.max(0.05, meanAfter), 0.75, 1.5);
+    const s = clamp(1 + (0.3 - st.ch) * 1.1, 0.95, 1.35);
+    edSet({ b: +b.toFixed(2), c: +c.toFixed(2), s: +s.toFixed(2) });
+  } finally { btn.disabled = false; btn.innerHTML = "&#10024; Auto enhance"; }
+};
+
+/* ---------- clips (30s, shown in the Clips reel) ---------- */
+async function saveClip(start, end) {
+  if (!current) return;
+  const d = vid.duration;
+  if (!isFinite(d)) { flash("Video not ready yet"); return; }
+  start = Math.max(0, Math.min(start, d - 0.5));
+  end = Math.min(end, d, start + 30);
+  if (end - start < 0.5) { flash("Too short for a clip"); return; }
+  const now = Date.now();
+  await addClip({ srcId: current.id, name: current.name, start: Math.round(start * 10) / 10, end: Math.round(end * 10) / 10, added: now });
+  flash(`Clip saved \u2713 ${fmt(start)}\u2013${fmt(end)} (${(end - start).toFixed(0)}s)`);
+}
+$("clipHere").onclick = () => saveClip(vid.currentTime, vid.currentTime + 30);
+$("clipTrim").onclick = () => { const s0 = +rs.value, e0 = +re.value; saveClip(s0, e0 - s0 <= 30.05 ? e0 : s0 + 30); };
+
+// Put your other site's address between the quotes, e.g. "https://my-site.vercel.app"
+const SITE_URL = "https://shpongleland.vercel.app/";
+const sitePane = document.getElementById("sitePane"), siteFrame = document.getElementById("siteFrame");
+function normUrl(u) { u = (u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; try { return new URL(u).href; } catch { return ""; } }
+function hideSite() { sitePane.hidden = true; }
+function showSite() {
+  let u = normUrl(SITE_URL) || localStorage.getItem("siteUrl");
+  if (!u) { u = normUrl(prompt("Paste your other site's address (e.g. my-site.vercel.app):")); if (!u) { location.hash = "#/"; return; } localStorage.setItem("siteUrl", u); }
+  sitePane.style.top = document.querySelector("header").offsetHeight + "px";
+  sitePane.hidden = false;
+  document.getElementById("siteUrlLabel").textContent = u;
+  document.getElementById("siteOpen").href = u;
+  document.getElementById("siteOffline").hidden = navigator.onLine;
+  if (siteFrame.dataset.u !== u) { siteFrame.dataset.u = u; siteFrame.src = u; }
+}
+document.getElementById("siteReload").onclick = () => { const u = siteFrame.dataset.u; if (u) { siteFrame.src = "about:blank"; setTimeout(() => { siteFrame.src = u; }, 50); } };
+document.getElementById("siteChange").hidden = !!normUrl(SITE_URL);
+document.getElementById("siteChange").onclick = () => {
+  const u = normUrl(prompt("New site address:", localStorage.getItem("siteUrl") || ""));
+  if (u) { localStorage.setItem("siteUrl", u); showSite(); }
+};
+const toast = document.createElement("div");
+toast.style.cssText = "position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;background:#5b4bff;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:none";
+document.body.appendChild(toast);
+let toastT = null;
+new MutationObserver(() => {
+  if (sitePane.hidden) { toast.style.display = "none"; return; }
+  toast.textContent = statusEl.textContent; toast.style.display = statusEl.textContent ? "block" : "none";
+  clearTimeout(toastT); toastT = setTimeout(() => { toast.style.display = "none"; }, 6000);
+}).observe(statusEl, { childList: true, characterData: true, subtree: true });
+async function saveFromUrl(url, nameHint) {
+  url = normUrl(url);
+  if (!url) { statusEl.textContent = "That doesn't look like a web address."; return; }
+  if (/\.m3u8(\?|$)/i.test(url)) { statusEl.textContent = "That is a streaming playlist (.m3u8), not a video file. I need a direct .mp4 or .mov link."; return; }
+  let name = nameHint || decodeURIComponent((new URL(url).pathname.split("/").pop() || "video").slice(0, 80)) || "video";
+  try {
+    statusEl.textContent = "Downloading " + name + "...";
+    const res = await fetch(url, { mode: "cors", credentials: "omit" });
+    if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { name: "HttpError" });
+    const total = +res.headers.get("content-length") || 0, parts = []; let got = 0;
+    const rd = res.body && res.body.getReader();
+    if (rd) { for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; statusEl.textContent = `Downloading ${name}: ${(got / 1048576).toFixed(1)}${total ? " / " + (total / 1048576).toFixed(1) : ""} MB`; } }
+    else parts.push(new Uint8Array(await res.arrayBuffer()));
+    let type = (res.headers.get("content-type") || "").split(";")[0];
+    if (!type.startsWith("video/")) type = /\.mov(\?|$)/i.test(url) ? "video/quicktime" : /\.webm(\?|$)/i.test(url) ? "video/webm" : "video/mp4";
+    const blob = new Blob(parts, { type });
+    if (!blob.size) throw Object.assign(new Error("empty file"), { name: "EmptyFile" });
+    if (!/\.\w{2,4}$/.test(name)) name += type === "video/webm" ? ".webm" : type === "video/quicktime" ? ".mov" : ".mp4";
+    const now = Date.now();
+    const id = await addVideo({ name, type, blob, thumb: null, added: now, order: -now, fav: false, pinned: false, srcUrl: url });
+    await render();
+    statusEl.textContent = "Saved " + name + ". Making preview...";
+    const thumb = await makeThumb(blob);
+    if (thumb) await patchMany([[id, { thumb }]]);
+    statusEl.textContent = "Saved " + name + " to your videos \u2713";
+    render();
+  } catch (err) {
+    statusEl.textContent = err && err.name === "TypeError"
+      ? "Could not download: that site doesn't allow other sites to fetch its videos (or you're offline). Long-press the video in Safari, Save to Files, then use + Files."
+      : "Could not save: " + (err && err.name) + (err && err.message ? " - " + err.message : "");
+  }
+}
+document.getElementById("siteSave").onclick = () => {
+  const u = prompt("Paste the direct video link (ends in .mp4 or .mov):");
+  if (u) saveFromUrl(u);
+};
+addEventListener("message", e => {
+  let allowed = ""; try { allowed = new URL(normUrl(SITE_URL) || localStorage.getItem("siteUrl") || "").origin; } catch {}
+  if (!allowed || e.origin !== allowed) return;
+  const d = e.data;
+  if (d && d.type === "save-video" && typeof d.url === "string") saveFromUrl(d.url, typeof d.name === "string" ? d.name : "");
+});
+addEventListener("online", () => { if (location.hash === "#/site") { document.getElementById("siteOffline").hidden = true; siteFrame.src = siteFrame.dataset.u; } });
+addEventListener("offline", () => { if (location.hash === "#/site") document.getElementById("siteOffline").hidden = false; });
+/* ---------- receive videos favorited on the Site tab (your own site only) ---------- */
+let msgQ = Promise.resolve();
+addEventListener("message", e => { msgQ = msgQ.then(() => onSiteMsg(e)).catch(() => {}); });
+async function onSiteMsg(e) {
+  let site; try { site = new URL(normUrl(SITE_URL) || localStorage.getItem("siteUrl")).origin; } catch { return; }
+  const m = e.data;
+  if (e.origin !== site || !m || m.type !== "gallery-add") return;
+  const reply = ok => { try { e.source.postMessage({ type: "gallery-added", ok, name: m.name || "" }, e.origin); } catch {} };
+  try {
+    let blob = m.blob, name = m.name || "video.mp4";
+    if (!(blob instanceof Blob) || !blob.size) throw new Error("empty file");
+    const type = blob.type || (/\.mov$/i.test(name) ? "video/quicktime" : "video/mp4");
+    const have = (await allVideos()).some(v => v.name === name && v.blob && v.blob.size === blob.size);
+    if (have) { statusEl.textContent = `${name} is already in your videos.`; reply(true); return; }
+    const now = Date.now();
+    const id = await addVideo({ name, type, blob: new Blob([blob], { type }), thumb: null, added: now, order: -now, fav: false, pinned: false, fromSite: true });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    statusEl.textContent = `Saved ${name} to your videos.`;
+    const thumb = await makeThumb(blob); if (thumb) await patchMany([[id, { thumb }]]);
+    reply(true);
+    if (location.hash !== "#/site") render();
+  } catch (err) { statusEl.textContent = "Could not save from your site: " + (err && err.message || err); reply(false); }
+}
+/* ---------- photos tab, screen caps, wallpaper ---------- */
+const phPane = document.getElementById("photosPane"), phGrid = document.getElementById("phGrid");
+let phUrls = [], phList = [], phSelMode = false, phSel = new Set(), phCur = null;
+function hidePhotos() { phPane.hidden = true; document.getElementById("phView").hidden = true; wallClose(); }
+async function showPhotos() {
+  phPane.style.top = document.querySelector("header").offsetHeight + "px";
+  phPane.hidden = false; await paintPhotos();
+}
+async function paintPhotos() {
+  phUrls.forEach(u => URL.revokeObjectURL(u)); phUrls = [];
+  phList = (await allPhotos()).sort((a, b) => b.added - a.added);
+  phGrid.innerHTML = "";
+  document.getElementById("phEmpty").hidden = phList.length > 0;
+  if (!phList.length) phGrid.appendChild(document.getElementById("phEmpty"));
+  phList = phList.filter(p => p.blob);
+  for (const p of phList) {
+    const d = document.createElement("div"); d.className = "ph1" + (phSel.has(p.id) ? " sel" : "");
+    const im = document.createElement("img"); im.loading = "lazy"; const u = URL.createObjectURL(p.blob); phUrls.push(u); im.src = u; d.appendChild(im);
+    d.onclick = () => {
+      if (phSelMode) {
+        if (phSel.has(p.id)) phSel.delete(p.id); else if (phSel.size >= 20) { statusEl.textContent = "Wallpaper holds up to 20 photos."; return; } else phSel.add(p.id);
+        d.classList.toggle("sel", phSel.has(p.id)); phCountPaint();
+      } else openPhoto(p, u);
+    };
+    phGrid.appendChild(d);
+  }
+  if (!phList.length) phGrid.appendChild(document.getElementById("phEmpty"));
+  phCountPaint();
+}
+const phCountPaint = () => { document.getElementById("phCount").textContent = phSelMode ? `${phSel.size}/20 selected` : `${phList.length} photo${phList.length === 1 ? "" : "s"}`; document.getElementById("phSel").textContent = phSelMode ? "Done" : "Select"; };
+document.getElementById("phSel").onclick = () => { phSelMode = !phSelMode; if (!phSelMode) phSel.clear(); paintPhotos(); };
+function openPhoto(p, u) { phCur = p; document.getElementById("phImg").src = u; document.getElementById("phView").hidden = false; }
+document.getElementById("phClose").onclick = () => { document.getElementById("phView").hidden = true; };
+document.getElementById("phDel").onclick = async () => { if (!phCur || !confirm("Delete this photo?")) return; await delPhoto(phCur.id); phSel.delete(phCur.id); document.getElementById("phView").hidden = true; paintPhotos(); };
+async function shareBlob(blob, name) {
+  const f = new File([blob], name, { type: blob.type || "image/jpeg" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+document.getElementById("phShare").onclick = () => { if (phCur) shareBlob(phCur.blob, "photo-" + phCur.id + ".jpg"); };
+async function snapFrom(video, name) {
+  if (!video.videoWidth) { flash("Video not ready yet"); return; }
+  const k = Math.min(1, 2160 / Math.max(video.videoWidth, video.videoHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(video.videoWidth * k); c.height = Math.round(video.videoHeight * k);
+  const x = c.getContext("2d");
+  if (video.style.filter && "filter" in x) x.filter = video.style.filter;
+  x.drawImage(video, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  if (!blob) { flash("Could not capture"); return; }
+  await addPhoto({ blob, added: Date.now(), from: name });
+  flash("Photo saved to Photos \u2713");
+}
+/* wallpaper */
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+  r = Math.min(r || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+};
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+async function makeWall(blobs, W, H) {
+  const n = blobs.length, R = rng(n * 7919 + 13);
+  const bm = await Promise.all(blobs.map(b => createImageBitmap(b)));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, "#1b1740"); g.addColorStop(0.55, "#0c0b1c"); g.addColorStop(1, "#050509");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const mx = W * 0.05, top = H * 0.13, bot = H * 0.06, aw = W - 2 * mx, ah = H - top - bot, gap = W * 0.018, AR = 0.75;
+  let best = null;
+  for (let cols = 1; cols <= 7; cols++) {
+    const rows = Math.ceil(n / cols);
+    let tw = (aw - (cols - 1) * gap) / cols, th = tw / AR;
+    const need = rows * th + (rows - 1) * gap;
+    if (need > ah) { const k = ah / need; tw *= k; th *= k; }
+    if (!best || tw > best.tw) best = { cols, rows, tw, th };
+  }
+  const { cols, rows, tw, th } = best;
+  const overlap = n >= 9, grow = overlap ? 1.32 : 1, maxRot = n <= 4 ? 0 : overlap ? 8 : 2.5;
+  const gw = cols * tw + (cols - 1) * gap, gh = rows * th + (rows - 1) * gap;
+  const ox = (W - gw) / 2, oy = top + (ah - gh) / 2;
+  const items = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+    const rowW = inRow * tw + (inRow - 1) * gap, rx = ox + (gw - rowW) / 2;
+    const cx = rx + (i % cols) * (tw + gap) + tw / 2 + (overlap ? (R() - 0.5) * tw * 0.18 : 0);
+    const cy = oy + r * (th + gap) + th / 2 + (overlap ? (R() - 0.5) * th * 0.18 : 0);
+    items.push({ i, cx, cy, rot: (R() * 2 - 1) * maxRot * Math.PI / 180, z: R() });
+  }
+  if (overlap) items.sort((a, b) => a.z - b.z);
+  for (const it of items) {
+    const w = tw * grow, h = th * grow, img = bm[it.i], bw = overlap ? Math.max(4, w * 0.03) : Math.max(3, w * 0.015), rad = w * 0.04;
+    x.save(); x.translate(it.cx, it.cy); x.rotate(it.rot);
+    x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = w * 0.08; x.shadowOffsetY = w * 0.03;
+    x.fillStyle = "#f3f1ea"; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, rad); x.fill();
+    x.shadowColor = "transparent";
+    x.beginPath(); x.roundRect(-w / 2 + bw, -h / 2 + bw, w - 2 * bw, h - 2 * bw, rad * 0.6); x.clip();
+    const iw = w - 2 * bw, ih = h - 2 * bw, s0 = Math.max(iw / img.width, ih / img.height), sw = iw / s0, sh = ih / s0;
+    x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, -iw / 2, -ih / 2, iw, ih);
+    x.restore();
+  }
+  bm.forEach(b => b.close && b.close());
+  return await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+}
+let wallBlob = null, wallUrl = null;
+function wallClose() { const w = document.getElementById("wallView"); if (w) w.hidden = true; if (wallUrl) { URL.revokeObjectURL(wallUrl); wallUrl = null; } }
+document.getElementById("phWall").onclick = async () => {
+  let list = phSelMode && phSel.size ? phList.filter(p => phSel.has(p.id)) : phList.slice(0, 20);
+  if (!list.length) { statusEl.textContent = "Capture some photos first."; return; }
+  if (phSelMode && !phSel.size) { statusEl.textContent = "Tap photos to select (up to 20), or leave none selected to use the newest 20."; }
+  statusEl.textContent = `Building wallpaper from ${list.length} photo${list.length === 1 ? "" : "s"}...`;
+  const dpr = Math.min(3, devicePixelRatio || 2);
+  let W = Math.round((screen.width || 390) * dpr), H = Math.round((screen.height || 844) * dpr);
+  if (W > H) [W, H] = [H, W];
+  const k = Math.min(1, 2796 / H); W = Math.round(W * k); H = Math.round(H * k);
+  try {
+    wallBlob = await makeWall(list.map(p => p.blob), W, H);
+    wallClose(); wallUrl = URL.createObjectURL(wallBlob);
+    document.getElementById("wallImg").src = wallUrl; document.getElementById("wallView").hidden = false;
+    statusEl.textContent = "Wallpaper ready.";
+  } catch (e) { statusEl.textContent = "Could not build wallpaper: " + (e && e.message || e); }
+};
+document.getElementById("wallShare").onclick = () => { if (wallBlob) shareBlob(wallBlob, "wallpaper.jpg"); };
+document.getElementById("wallSave").onclick = async () => { if (!wallBlob) return; await addPhoto({ blob: wallBlob, added: Date.now(), from: "wallpaper" }); statusEl.textContent = "Wallpaper saved to Photos tab."; wallClose(); paintPhotos(); };
+document.getElementById("wallClose").onclick = wallClose;
+document.getElementById("snapBtn").onclick = () => snapFrom(vid, current && current.name);
+document.getElementById("reelSnap").onclick = () => snapFrom(rvid, "clip");
+
+const linksPane = document.getElementById("linksPane"), lvFrame = document.getElementById("lvFrame");
+let links = [];
+try { links = JSON.parse(localStorage.getItem("links") || "[]"); } catch {}
+const saveLinks = () => { try { localStorage.setItem("links", JSON.stringify(links)); } catch {} };
+function hideLinks() { linksPane.hidden = true; }
+function closeLinkView() { document.getElementById("linkView").hidden = true; document.getElementById("linksList").hidden = false; lvFrame.src = "about:blank"; }
+function openOut(u) {
+  const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function openLink(u) {
+  document.getElementById("linksList").hidden = true; document.getElementById("linkView").hidden = false;
+  document.getElementById("lvUrl").textContent = u; document.getElementById("lvOpen").href = u; lvFrame.src = u;
+}
+function paintLinks() {
+  const ul = document.getElementById("linkUl"); ul.innerHTML = "";
+  const list = [...links].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.added - a.added);
+  document.getElementById("linkEmpty").hidden = list.length > 0;
+  for (const l of list) {
+    const li = document.createElement("li"); if (l.pinned) li.className = "pinned";
+    const pn = document.createElement("button"); pn.className = "pn"; pn.textContent = "\u{1F4CC}"; pn.title = "Pin to top";
+    pn.onclick = () => { l.pinned = !l.pinned; saveLinks(); paintLinks(); };
+    const a = document.createElement("button"); a.className = "lk";
+    let host = l.url, path = ""; try { const u = new URL(l.url); host = u.hostname.replace(/^www\./, ""); path = u.pathname + u.search; } catch {}
+    a.innerHTML = ""; a.append(document.createTextNode(host)); const sm = document.createElement("small"); sm.textContent = path === "/" ? "" : path; a.appendChild(sm);
+    a.onclick = () => openOut(l.url);
+    const pv = document.createElement("button"); pv.className = "rm"; pv.textContent = "\u25AD"; pv.title = "Try preview inside the app (works only on sites that allow it)";
+    pv.onclick = () => openLink(l.url);
+    const rm = document.createElement("button"); rm.className = "rm"; rm.textContent = "\u2715"; rm.title = "Remove";
+    rm.onclick = () => { if (confirm("Remove this link?")) { links = links.filter(x => x !== l); saveLinks(); paintLinks(); } };
+    li.append(pn, a, pv, rm); ul.appendChild(li);
+  }
+}
+function showLinks() {
+  linksPane.style.top = document.querySelector("header").offsetHeight + "px";
+  linksPane.hidden = false; paintLinks();
+}
+document.getElementById("linkForm").onsubmit = e => {
+  e.preventDefault();
+  const inp = document.getElementById("linkIn");
+  const found = inp.value.split(/\s+/).map(normUrl).filter(Boolean);
+  let n = 0;
+  for (const u of found) if (!links.some(l => l.url === u)) { links.push({ url: u, pinned: false, added: Date.now() + n }); n++; }
+  inp.value = ""; saveLinks(); paintLinks();
+  statusEl.textContent = found.length ? (n ? `Saved ${n} link${n === 1 ? "" : "s"}.` : "Already in your list.") : "That doesn't look like a link.";
+};
+document.getElementById("lvBack").onclick = closeLinkView;
+let reelList = [], reelIdx = -1, reelUrl = null;
+const rvid = $("rvid"), reelsEl = $("reels");
+async function renderClipGrid() {
+  const [vids, clips] = await Promise.all([allVideos(), allClips()]);
+  const by = new Map(vids.map(v => [v.id, v]));
+  reelList = clips.filter(c => by.has(c.srcId)).sort((a, b) => b.added - a.added).map(c => ({ c, src: by.get(c.srcId) }));
+  empty.hidden = reelList.length > 0;
+  empty.textContent = "No clips yet. Open a video, then tap \u{1F3AC} 30s clip.";
+  if (!reelList.length) return;
+  const sec = document.createElement("section"); sec.className = "section";
+  const g = document.createElement("div"); g.className = "grid";
+  reelList.forEach(({ c, src }, i) => {
+    const d = document.createElement("div");
+    d.className = "card" + ((src.shape ? src.shape === "vert" : orient[src.id]) ? " vert" : "");
+    d._rec = { id: "clip" + c.id, blob: src.blob, previewStart: c.start, trimStart: c.start, trimEnd: c.end };
+    const el = document.createElement("video");
+    el.muted = true; el.loop = false; el.playsInline = true; el.preload = "none";
+    el.setAttribute("muted", ""); el.setAttribute("playsinline", "");
+    const go = () => { if (el._want && el.paused) el.play().catch(() => {}); };
+    el.addEventListener("loadedmetadata", () => { noteOrient(src.id, el, d, src); if (Math.abs(el.currentTime - c.start) > 0.5) el.currentTime = c.start; else go(); });
+    ["seeked", "loadeddata", "canplay"].forEach(ev => el.addEventListener(ev, go));
+    el.addEventListener("timeupdate", () => { if (el.currentTime >= c.end - 0.05 || el.currentTime < c.start - 0.5) el.currentTime = c.start; });
+    el.addEventListener("ended", () => { el.currentTime = c.start; go(); });
+    if (src.edit) el.style.filter = filt(src.edit);
+    if (src.thumb) { const u = URL.createObjectURL(src.thumb); urls.push(u); el.poster = u; }
+    const t = document.createElement("div"); t.className = "t"; t.textContent = `${c.name}  ${fmt(c.start)}\u2013${fmt(c.end)}`;
+    d.append(el, t);
+    d.onclick = () => openReel(i);
+    g.appendChild(d); io.observe(d);
+  });
+  sec.appendChild(g); main.appendChild(sec);
+}
+
+async function cutMp4(file, tStart, dur) {
+  const rd = async (a, n) => new Uint8Array(await file.slice(a, a + n).arrayBuffer());
+  const str = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  const tops = []; let pos = 0;
+  while (pos + 8 <= file.size) {
+    const h = await rd(pos, 16), dv = new DataView(h.buffer);
+    let sz = dv.getUint32(0), hd = 8; const t = str(h, 4);
+    if (sz === 1) { sz = dv.getUint32(8) * 4294967296 + dv.getUint32(12); hd = 16; } else if (sz === 0) sz = file.size - pos;
+    if (sz < hd) break;
+    tops.push({ type: t, pos, size: sz, hd }); pos += sz;
+  }
+  if (tops.some(b => b.type === "moof")) throw new Error("fragmented MP4 is not supported");
+  const mo = tops.find(b => b.type === "moov"); if (!mo) throw new Error("no moov box");
+  const ft = tops.find(b => b.type === "ftyp");
+  const ftyp = ft ? await rd(ft.pos, ft.size) : new Uint8Array(0);
+  const mbuf = await rd(mo.pos + mo.hd, mo.size - mo.hd);
+  const mdv = new DataView(mbuf.buffer);
+  const CONT = new Set(["trak", "mdia", "minf", "stbl", "edts", "dinf"]);
+  const parse = (s, e) => { const out = []; let p = s;
+    while (p + 8 <= e) { let sz = mdv.getUint32(p), t = str(mbuf, p + 4), h = 8;
+      if (sz === 1) { sz = mdv.getUint32(p + 8) * 4294967296 + mdv.getUint32(p + 12); h = 16; } else if (sz === 0) sz = e - p;
+      if (sz < h || p + sz > e) break;
+      const b = { type: t, start: p, end: p + sz, ps: p + h }; if (CONT.has(t)) b.kids = parse(p + h, p + sz);
+      out.push(b); p += sz; }
+    return out; };
+  const kids = parse(0, mbuf.length);
+  const find = (b, ...path) => { let c = b; for (const t of path) { c = (c.kids || []).find(k => k.type === t); if (!c) return null; } return c; };
+  const raw = b => mbuf.slice(b.start, b.end);
+  const mk = (type, ...parts) => { const len = parts.reduce((t, p) => t + p.length, 0), o = new Uint8Array(8 + len), dv = new DataView(o.buffer);
+    dv.setUint32(0, 8 + len); for (let i = 0; i < 4; i++) o[4 + i] = type.charCodeAt(i); let q = 8; for (const p of parts) { o.set(p, q); q += p.length; } return o; };
+  const mvhd = kids.find(k => k.type === "mvhd"); if (!mvhd) throw new Error("no mvhd");
+  const mv1 = mbuf[mvhd.ps] === 1, mvTs = mdv.getUint32(mvhd.ps + (mv1 ? 20 : 12));
+  const tracks = [];
+  for (const trak of kids.filter(k => k.type === "trak")) {
+    const mdhd = find(trak, "mdia", "mdhd"), hdlr = find(trak, "mdia", "hdlr"), stbl = find(trak, "mdia", "minf", "stbl");
+    if (!mdhd || !hdlr || !stbl) continue;
+    const m1 = mbuf[mdhd.ps] === 1, ts = mdv.getUint32(mdhd.ps + (m1 ? 20 : 12));
+    const kind = str(mbuf, hdlr.ps + 8);
+    const g = t => find(stbl, t);
+    if (g("stz2")) throw new Error("unsupported sample table");
+    const stts = g("stts"), stsz = g("stsz"), stsc = g("stsc"), stco = g("stco") || g("co64"), ctts = g("ctts"), stss = g("stss");
+    if (!stts || !stsz || !stsc || !stco) continue;
+    const n = mdv.getUint32(stsz.ps + 8), fixed = mdv.getUint32(stsz.ps + 4);
+    const size = new Uint32Array(n); for (let i = 0; i < n; i++) size[i] = fixed || mdv.getUint32(stsz.ps + 12 + i * 4);
+    const delta = new Uint32Array(n), dts = new Float64Array(n);
+    { const c = mdv.getUint32(stts.ps + 4); let i = 0, t = 0;
+      for (let e = 0; e < c && i < n; e++) { const cnt = mdv.getUint32(stts.ps + 8 + e * 8), d = mdv.getUint32(stts.ps + 12 + e * 8);
+        for (let k = 0; k < cnt && i < n; k++) { delta[i] = d; dts[i] = t; t += d; i++; } } }
+    let cto = null;
+    if (ctts) { cto = new Int32Array(n); const c = mdv.getUint32(ctts.ps + 4); let i = 0;
+      for (let e = 0; e < c && i < n; e++) { const cnt = mdv.getUint32(ctts.ps + 8 + e * 8), o = mdv.getInt32(ctts.ps + 12 + e * 8);
+        for (let k = 0; k < cnt && i < n; k++) cto[i++] = o; } }
+    let sync = null;
+    if (stss) { sync = new Uint8Array(n); const c = mdv.getUint32(stss.ps + 4); for (let e = 0; e < c; e++) { const v = mdv.getUint32(stss.ps + 8 + e * 4) - 1; if (v >= 0 && v < n) sync[v] = 1; } }
+    const is64 = stco.type === "co64", cc = mdv.getUint32(stco.ps + 4);
+    const chunkOff = new Float64Array(cc);
+    for (let i = 0; i < cc; i++) chunkOff[i] = is64 ? mdv.getUint32(stco.ps + 8 + i * 8) * 4294967296 + mdv.getUint32(stco.ps + 12 + i * 8) : mdv.getUint32(stco.ps + 8 + i * 4);
+    const sc = mdv.getUint32(stsc.ps + 4), off = new Float64Array(n), descOf = new Uint32Array(n);
+    { let si = 0;
+      for (let e = 0; e < sc; e++) { const first = mdv.getUint32(stsc.ps + 8 + e * 12) - 1, per = mdv.getUint32(stsc.ps + 12 + e * 12), desc = mdv.getUint32(stsc.ps + 16 + e * 12);
+        const last = e + 1 < sc ? mdv.getUint32(stsc.ps + 8 + (e + 1) * 12) - 1 : cc;
+        for (let ch = first; ch < last && ch < cc; ch++) { let o = chunkOff[ch]; for (let k = 0; k < per && si < n; k++) { off[si] = o; descOf[si] = desc; o += size[si]; si++; } } } }
+    tracks.push({ trak, mdhd, m1, ts, kind, stbl, n, size, delta, dts, cto, sync, off, descOf });
+  }
+  const V = tracks.find(t => t.kind === "vide"); if (!V || !V.n) throw new Error("no video track");
+  const lastLE = (t, x) => { let lo = 0, hi = t.n - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (t.dts[m] <= x) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+  const firstGE = (t, x) => { let lo = 0, hi = t.n; while (lo < hi) { const m = (lo + hi) >> 1; if (t.dts[m] >= x) hi = m; else lo = m + 1; } return lo; };
+  let sv = Math.max(0, lastLE(V, tStart * V.ts)); while (sv > 0 && V.sync && !V.sync[sv]) sv--;
+  const t0 = V.dts[sv] / V.ts, t1 = t0 + dur;
+  const sel = [];
+  for (const t of tracks) {
+    let a = t === V ? sv : Math.max(0, lastLE(t, t0 * t.ts)); const b = firstGE(t, t1 * t.ts);
+    if (t !== V && t.sync) while (a > 0 && !t.sync[a]) a--;
+    if (b <= a) continue; t.a = a; t.b = b; sel.push(t);
+  }
+  const regs = [];
+  for (const t of sel) { let lo = Infinity, hi = 0; for (let i = t.a; i < t.b; i++) { lo = Math.min(lo, t.off[i]); hi = Math.max(hi, t.off[i] + t.size[i]); } regs.push({ a: lo, b: hi }); }
+  regs.sort((x, y) => x.a - y.a);
+  const merged = [];
+  for (const r of regs) { const l = merged[merged.length - 1]; if (l && r.a <= l.b + 8 * 1048576) l.b = Math.max(l.b, r.b); else merged.push({ ...r }); }
+  let acc = 0; for (const r of merged) { r.rel = acc; acc += r.b - r.a; }
+  const dataLen = acc, mdHdr = dataLen + 8 > 4294967295 ? 16 : 8;
+  const mapOff = o => { for (const r of merged) if (o >= r.a && o < r.b) return r.rel + (o - r.a); throw new Error("offset map"); };
+  const u32 = v => { const o = new Uint8Array(4); new DataView(o.buffer).setUint32(0, v >>> 0); return o; };
+  const i32 = v => { const o = new Uint8Array(4); new DataView(o.buffer).setInt32(0, v); return o; };
+  const cat = (...p) => { const l = p.reduce((t, x) => t + x.length, 0), o = new Uint8Array(l); let q = 0; for (const x of p) { o.set(x, q); q += x.length; } return o; };
+  const full = (type, body) => mk(type, new Uint8Array(4), body);
+  const buildMoov = base => {
+    let maxDur = 0; const trakBytes = [];
+    for (const t of sel) {
+      const cnt = t.b - t.a; let mdur = 0; for (let i = t.a; i < t.b; i++) mdur += t.delta[i];
+      const movDur = Math.round(mdur / t.ts * mvTs); maxDur = Math.max(maxDur, movDur);
+      const sttsE = []; for (let i = t.a; i < t.b; i++) { const l = sttsE[sttsE.length - 1]; if (l && l[1] === t.delta[i]) l[0]++; else sttsE.push([1, t.delta[i]]); }
+      const parts = { stts: full("stts", cat(u32(sttsE.length), ...sttsE.map(e => cat(u32(e[0]), u32(e[1]))))) };
+      if (t.cto) { const ce = []; for (let i = t.a; i < t.b; i++) { const l = ce[ce.length - 1]; if (l && l[1] === t.cto[i]) l[0]++; else ce.push([1, t.cto[i]]); }
+        parts.ctts = mk("ctts", cat(new Uint8Array([1, 0, 0, 0]), u32(ce.length), ...ce.map(e => cat(u32(e[0]), i32(e[1]))))); }
+      if (t.sync) { const ss = []; for (let i = t.a; i < t.b; i++) if (t.sync[i]) ss.push(i - t.a + 1); parts.stss = full("stss", cat(u32(ss.length), ...ss.map(u32))); }
+      parts.stsc = full("stsc", cat(u32(1), u32(1), u32(1), u32(t.descOf[t.a] || 1)));
+      parts.stsz = full("stsz", cat(u32(0), u32(cnt), ...Array.from(t.size.subarray(t.a, t.b), u32)));
+      const offs = []; for (let i = t.a; i < t.b; i++) offs.push(u32(base + mapOff(t.off[i])));
+      parts.stco = full("stco", cat(u32(cnt), ...offs));
+      const DROP = new Set(["stts", "ctts", "stss", "stsz", "stsc", "stco", "co64", "stps", "sdtp", "sgpd", "sbgp", "cslg", "subs", "saiz", "saio"]);
+      const sk = t.stbl.kids, stsdB = sk.find(k => k.type === "stsd");
+      const stbl = mk("stbl", ...(stsdB ? [raw(stsdB)] : []), parts.stts, ...(parts.ctts ? [parts.ctts] : []), ...(parts.stss ? [parts.stss] : []), parts.stsc, parts.stsz, parts.stco, ...sk.filter(k => k.type !== "stsd" && !DROP.has(k.type)).map(raw));
+      const minf = find(t.trak, "mdia", "minf"), mdia = find(t.trak, "mdia");
+      const minfB = mk("minf", ...minf.kids.map(k => k.type === "stbl" ? stbl : raw(k)));
+      const mdhdB = raw(t.mdhd); { const dv = new DataView(mdhdB.buffer); if (t.m1) { dv.setUint32(8 + 24, Math.floor(mdur / 4294967296)); dv.setUint32(8 + 28, mdur % 4294967296); } else dv.setUint32(8 + 16, mdur); }
+      const mdiaB = mk("mdia", ...mdia.kids.map(k => k.type === "mdhd" ? mdhdB : k.type === "minf" ? minfB : raw(k)));
+      const first = t.cto ? Math.max(0, t.cto[t.a]) : 0;
+      const elst = mk("edts", full("elst", cat(u32(1), u32(movDur), i32(first), new Uint8Array([0, 1, 0, 0]))));
+      const out = [];
+      for (const k of t.trak.kids) {
+        if (k.type === "edts") continue;
+        if (k.type === "mdia") out.push(mdiaB);
+        else if (k.type === "tkhd") { const b = raw(k), dv = new DataView(b.buffer), v1 = b[8] === 1;
+          if (v1) { dv.setUint32(8 + 28, Math.floor(movDur / 4294967296)); dv.setUint32(8 + 32, movDur % 4294967296); } else dv.setUint32(8 + 20, movDur);
+          out.push(b, elst); }
+        else out.push(raw(k));
+      }
+      trakBytes.push(mk("trak", ...out));
+    }
+    const out = [];
+    for (const k of kids) {
+      if (k.type === "trak") { if (trakBytes.length) { out.push(...trakBytes.splice(0)); } continue; }
+      if (k.type === "mvhd") { const b = raw(k), dv = new DataView(b.buffer); if (mv1) { dv.setUint32(8 + 24, Math.floor(maxDur / 4294967296)); dv.setUint32(8 + 28, maxDur % 4294967296); } else dv.setUint32(8 + 16, maxDur); out.push(b); continue; }
+      if (k.type === "mvex" || k.type === "iods") continue;
+      out.push(raw(k));
+    }
+    return mk("moov", ...out);
+  };
+  const m0 = buildMoov(0), base = ftyp.length + m0.length + mdHdr;
+  const moov = buildMoov(base);
+  const mdh = new Uint8Array(mdHdr), hdv = new DataView(mdh.buffer);
+  if (mdHdr === 8) hdv.setUint32(0, dataLen + 8); else { hdv.setUint32(0, 1); hdv.setUint32(8, Math.floor((dataLen + 16) / 4294967296)); hdv.setUint32(12, (dataLen + 16) % 4294967296); }
+  mdh.set([109, 100, 97, 116], 4);
+  const pieces = [ftyp, moov, mdh, ...merged.map(r => file.slice(r.a, r.b))];
+  return { blob: new Blob(pieces, { type: file.type || "video/mp4" }), start: t0, end: Math.min(t1, V.dts[V.n - 1] / V.ts) };
+}
+
+async function renderMiniGrid() {
+  const list = (await allMinis()).sort((a, b) => b.added - a.added);
+  reelList = list.map(m => ({ c: { id: m.id, name: m.name, start: 0, end: 1e9 }, src: { blob: m.blob }, kind: "mini" }));
+  empty.hidden = list.length > 0;
+  empty.textContent = "No 5-minute videos yet. Open a long MP4/MOV video, play to where you want it to start, then tap \u2702 5-min cut.";
+  if (!list.length) return;
+  const sec = document.createElement("section"); sec.className = "section";
+  const g = document.createElement("div"); g.className = "grid";
+  list.forEach((m, i) => {
+    const d = document.createElement("div"); d.className = "card" + (orient[m.id + "m"] ? " vert" : "");
+    d._rec = { id: "mini" + m.id, blob: m.blob, previewStart: 0 };
+    const el = document.createElement("video");
+    el.muted = true; el.loop = false; el.playsInline = true; el.preload = "none";
+    el.setAttribute("muted", ""); el.setAttribute("playsinline", "");
+    const go = () => { if (el._want && el.paused) el.play().catch(() => {}); };
+    el.addEventListener("loadedmetadata", () => { noteOrient(m.id + "m", el, d, null); go(); });
+    ["seeked", "loadeddata", "canplay"].forEach(ev => el.addEventListener(ev, go));
+    el.addEventListener("timeupdate", () => { if (el.currentTime >= 8) el.currentTime = 0; });
+    el.addEventListener("ended", () => { el.currentTime = 0; go(); });
+    if (m.thumb) { const u = URL.createObjectURL(m.thumb); urls.push(u); el.poster = u; }
+    const t = document.createElement("div"); t.className = "t"; t.textContent = m.name;
+    d.append(el, t); d.onclick = () => openReel(i);
+    g.appendChild(d); io.observe(d);
+  });
+  sec.appendChild(g); main.appendChild(sec);
+}
+document.getElementById("miniBtn").onclick = async () => {
+  if (!current) return;
+  const btn = document.getElementById("miniBtn"); btn.disabled = true;
+  const start = vid.currentTime || 0;
+  try {
+    statusEl.textContent = "Cutting a 5-minute copy...";
+    const r = await cutMp4(current.blob, start, 300);
+    const ext = (current.name.match(/\.(\w{2,4})$/) || [, "mp4"])[1];
+    const base = current.name.replace(/\.\w{2,4}$/, "");
+    const name = `${base} (5min from ${fmt(r.start).replace(":", "m")}s).${ext}`;
+    const type = current.type || r.blob.type || "video/mp4";
+    let blob = new Blob([r.blob], { type }), id;
+    try { id = await addMini({ name, type, blob, thumb: null, added: Date.now(), from: current.name, start: r.start, end: r.end }); }
+    catch { blob = await copyBlob(r.blob, type); id = await addMini({ name, type, blob, thumb: null, added: Date.now(), from: current.name, start: r.start, end: r.end }); }
+    statusEl.textContent = `Saved to the 5-Min tab: ${fmt(r.start)}\u2013${fmt(r.end)}, ${(blob.size / 1048576).toFixed(0)} MB.`;
+    flash("Saved to 5-Min tab \u2713");
+    const th = await makeThumb(blob); if (th) await patchMini(id, { thumb: th });
+  } catch (e) {
+    statusEl.textContent = "Could not cut: " + (e && e.message || e) + ". This works on MP4/MOV videos (not WebM or fragmented files).";
+    flash("Could not cut this video");
+  } finally { btn.disabled = false; }
+};
+function showReel(i) {
+  reelIdx = i;
+  const { c, src, kind } = reelList[i];
+  if (reelUrl) URL.revokeObjectURL(reelUrl);
+  reelUrl = URL.createObjectURL(src.blob);
+  rvid.onloadedmetadata = () => { if (Math.abs(rvid.currentTime - c.start) > 0.2) rvid.currentTime = c.start; rvid.play().catch(() => {}); };
+  rvid.ontimeupdate = () => { if (rvid.currentTime >= c.end - 0.05 || rvid.currentTime < c.start - 0.5) { rvid.currentTime = c.start; if (rvid.paused && !rvid._manual) rvid.play().catch(() => {}); } };
+  rvid.onended = () => { rvid.currentTime = c.start; rvid.play().catch(() => {}); };
+  rvid._manual = false; rvid.style.filter = filt(src.edit);
+  rvid.src = reelUrl + "#t=" + c.start; rvid.load(); rvid.play().catch(() => {});
+  $("reelName").textContent = kind === "mini" ? `${i + 1}/${reelList.length}  ${c.name}` : `${i + 1}/${reelList.length}  ${c.name}  ${fmt(c.start)}\u2013${fmt(c.end)}`;
+}
+function openReel(i) { main.querySelectorAll("video").forEach(v => v.pause()); reelsEl.hidden = false; showReel(i); }
+function closeReel() {
+  if (reelsEl.hidden) return;
+  rvid.pause(); rvid.removeAttribute("src"); rvid.load();
+  if (reelUrl) { URL.revokeObjectURL(reelUrl); reelUrl = null; }
+  reelsEl.hidden = true;
+  if (typeof kick === "function") kick();
+}
+function reelStep(dir) {
+  const j = reelIdx + dir;
+  if (j < 0 || j >= reelList.length) return;
+  showReel(j);
+}
+$("reelsBack").onclick = closeReel;
+$("reelDel").onclick = async () => {
+  if (reelIdx < 0) return;
+  const isMini = reelList[reelIdx].kind === "mini";
+  if (!confirm(isMini ? "Delete this 5-minute video from the app?" : "Delete this clip? The original video stays.")) return;
+  if (isMini) await delMini(reelList[reelIdx].c.id); else await delClip(reelList[reelIdx].c.id);
+  const keep = reelIdx;
+  await renderClipGrid_refresh(isMini);
+  if (!reelList.length) closeReel(); else showReel(Math.min(keep, reelList.length - 1));
+};
+async function renderClipGrid_refresh(mini) { main.innerHTML = ""; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; io.disconnect(); await (mini ? renderMiniGrid() : renderClipGrid()); }
+rvid.onclick = () => { if (rvid.paused) { rvid._manual = false; rvid.play().catch(() => {}); } else { rvid._manual = true; rvid.pause(); } };
+let rT = null;
+reelsEl.addEventListener("touchstart", e => { if (e.touches.length !== 1 || e.target.closest("button")) { rT = null; return; } rT = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }, { passive: true });
+reelsEl.addEventListener("touchend", e => {
+  if (!rT) return;
+  const t = e.changedTouches[0], dx = t.clientX - rT.x, dy = t.clientY - rT.y, fast = Date.now() - rT.t < 900;
+  rT = null;
+  if (!fast) return;
+  // Swipe up -> next reel; swipe down -> previous; sideways also works
+  if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.2) reelStep(1);
+  else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.2) reelStep(-1);
+  else if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) reelStep(dx < 0 ? 1 : -1);
+});
+addEventListener("keydown", e => {
+  if (reelsEl.hidden) return;
+  if (e.key === "Escape") closeReel();
+  else if (e.key === "ArrowUp") reelStep(1);
+  else if (e.key === "ArrowDown") reelStep(-1);
+  else if (e.key === "ArrowRight") reelStep(1);
+  else if (e.key === "ArrowLeft") reelStep(-1);
+});
+$("reelsX").onclick = closeReel;
+
+/* ---------- multi-select & batch ---------- */
+let selectMode = false;
+const selected = new Set();
+const selBar = $("selbar");
+const updateSel = () => {
+  $("selCount").textContent = selected.size + " selected";
+  ["selTrim", "selTrimLong", "selRate", "selPin", "selFire", "selBk", "selDel"].forEach(id => $(id).disabled = selected.size === 0);
+};
+function toggleSel(card, id) {
+  if (selected.has(id)) { selected.delete(id); card.classList.remove("sel"); }
+  else { selected.add(id); card.classList.add("sel"); }
+  updateSel();
+}
+function setSelectMode(on) {
+  selectMode = on; selected.clear();
+  document.body.classList.toggle("selecting", on);
+  selBar.hidden = !on;
+  $("selBtn").textContent = on ? "Done" : "Select";
+  main.querySelectorAll(".card.sel").forEach(c => c.classList.remove("sel"));
+  updateSel();
+}
+$("selBtn").onclick = () => setSelectMode(!selectMode);
+$("selAll").onclick = () => {
+  const cards = [...main.querySelectorAll(".card")];
+  const all = cards.every(c => selected.has(c._rec.id));
+  cards.forEach(c => {
+    if (all) { selected.delete(c._rec.id); c.classList.remove("sel"); }
+    else { selected.add(c._rec.id); c.classList.add("sel"); }
+  });
+  updateSel();
+};
+const selRecs = () => cache.filter(v => selected.has(v.id));
+
+function getDuration(blob) {
+  return new Promise(resolve => {
+    const u = URL.createObjectURL(blob), v = document.createElement("video");
+    v.preload = "metadata"; v.muted = true; v.src = u;
+    const end = d => { URL.revokeObjectURL(u); resolve(d); };
+    const t = setTimeout(() => end(0), 8000);
+    v.onloadedmetadata = () => { clearTimeout(t); end(isFinite(v.duration) ? v.duration : 0); };
+    v.onerror = () => { clearTimeout(t); end(0); };
+  });
+}
+
+const cut10 = d => d > 10.5 ? 10 : 0;
+const cutLong = d => d < 120 ? 0 : d < 600 ? 60 : d < 1800 ? 120 : 180;
+async function batchTrim(cutFor, what) {
+  const recs = selRecs();
+  if (!recs.length) return;
+  let done = 0, skipped = 0;
+  $("selTrim").disabled = $("selTrimLong").disabled = true;
+  for (const r of recs) {
+    statusEl.textContent = `Auto-trimming ${done + skipped + 1} of ${recs.length}\u2026`;
+    const d = await getDuration(r.blob);
+    if (!d) { skipped++; continue; }
+    const cur = r.trimStart || 0;
+    // For cut10: absolute 10s if longer. For cutLong: stack from current start.
+    let cut;
+    if (cutFor === cut10) {
+      cut = d > 10.5 ? 10 : 0;
+      if (!cut || cur >= cut) { skipped++; continue; }
+    } else {
+      const remaining = d - cur;
+      const step = remaining < 120 ? 0 : remaining < 600 ? 60 : remaining < 1800 ? 120 : 180;
+      if (!step) { skipped++; continue; }
+      cut = Math.min(cur + step, d - 5);
+      if (cut <= cur + 0.5) { skipped++; continue; }
+    }
+    const end = r.trimEnd && r.trimEnd > cut + 0.5 ? r.trimEnd : null;
+    const thumb = await makeThumb(r.blob, (cut + (end ?? d)) / 2);
+    const patch = { trimStart: cut, trimEnd: end };
+    if (thumb) patch.thumb = thumb;
+    await patchMany([[r.id, patch]]);
+    done++;
+  }
+  statusEl.textContent = `Trimmed ${done} video${done === 1 ? "" : "s"}` + (skipped ? `, skipped ${skipped} (too short)` : "") + ".";
+  selected.clear();
+  await render(); updateSel();
+}
+$("selTrim").onclick = () => batchTrim(cut10);
+$("selTrimLong").onclick = () => batchTrim(cutLong);
+$("autoLong").onclick = async () => {
+  if (!current) return;
+  const d = vid.duration;
+  if (!isFinite(d) || d < 120) { flash("Under 2 min, not trimmed"); return; }
+  // Step size based on remaining length from current trimStart
+  const cur = current.trimStart || 0;
+  const remaining = d - cur;
+  const step = remaining < 120 ? 0 : remaining < 600 ? 60 : remaining < 1800 ? 120 : 180;
+  if (!step) { flash("Not enough left to trim further"); return; }
+  const next = Math.min(cur + step, d - 5);
+  if (next <= cur + 0.5) { flash("Already near the end"); return; }
+  const e = current.trimEnd && current.trimEnd > next + 0.5 ? current.trimEnd : null;
+  await saveTrim(next, e);
+  flash(`Trim start now ${fmt(next)} (+${step / 60} min) \u2713`);
+};
+async function batchFlag(key) {
+  const recs = selRecs();
+  if (!recs.length) return;
+  const on = !recs.every(r => r[key]);
+  let o = frontOrder();
+  await patchMany(recs.map(r => [r.id, on ? ((key === "fire" || key === "pinned") ? { [key]: true, order: o-- } : { [key]: true }) : { [key]: false }]));
+  selected.clear();
+  await render(); updateSel();
+}
+$("selPin").onclick = () => batchFlag("pinned");
+$("selFire").onclick = () => batchFlag("fire");
+$("selDel").onclick = async () => {
+  const ids = [...selected];
+  if (!ids.length || !confirm(`Delete ${ids.length} video${ids.length === 1 ? "" : "s"} from the app?`)) return;
+  await delClipsOf(ids);
+  const db = await dbp;
+  await new Promise((res, rej) => {
+    const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE);
+    ids.forEach(id => st.delete(id));
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+  selected.clear();
+  await render(); updateSel();
+};
+$("shuffleBtn").onclick = async () => {
+  const recs = cache.filter(v => !v.pinned);
+  if (recs.length < 2) return;
+  const slots = recs.map(ord).sort((a, b) => a - b);
+  for (let i = recs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [recs[i], recs[j]] = [recs[j], recs[i]];
+  }
+  await patchMany(recs.map((r, i) => [r.id, { order: slots[i] }]));
+  scrollTo(0, 0);
+  await render();
+};
+
+/* ---------- preview start (set per video in the player) ---------- */
+function previewStart(rec, d) {
+  const ts = rec.trimStart || 0, te = rec.trimEnd || d;
+  let base = rec.previewStart != null ? rec.previewStart : ts;
+  if (!isFinite(base) || base < ts || base >= te - 1) base = ts;
+  return base;
+}
+$("pvHere").onclick = async () => {
+  if (!current) return;
+  const t = Math.round(vid.currentTime * 10) / 10;
+  await patchMany([[current.id, { previewStart: t }]]);
+  current.previewStart = t;
+  $("pvClearOne").hidden = false;
+  flash("Preview starts at " + fmt(t) + " \u2713");
+  render();
+};
+$("pvClearOne").onclick = async () => {
+  if (!current) return;
+  await patchMany([[current.id, { previewStart: null }]]);
+  current.previewStart = null;
+  $("pvClearOne").hidden = true;
+  flash("Preview start cleared");
+  render();
+};
+
+/* ---------- star ratings ---------- */
+$("rateSel").onchange = async () => {
+  if (!current) return;
+  const r = +$("rateSel").value || null;
+  await patchMany([[current.id, { rating: r }]]);
+  current.rating = r;
+  flash(r ? `Rated ${r} \u2605` : "Rating cleared");
+  render();
+};
+$("selRate").onchange = async () => {
+  const val = $("selRate").value;
+  if (!val || !selected.size) { $("selRate").value = ""; return; }
+  const r = val === "clear" ? null : +val;
+  await patchMany(selRecs().map(x => [x.id, { rating: r }]));
+  $("selRate").value = "";
+  selected.clear();
+  await render(); updateSel();
+};
+
+/* ---------- swipe to next video ---------- */
+const swipeBtn = $("swipeBtn");
+let swipeOn = localStorage.getItem("swipeOn") !== "0";
+const paintSwipe = () => { swipeBtn.textContent = "Swipe: " + (swipeOn ? "on" : "off"); };
+swipeBtn.onclick = () => { swipeOn = !swipeOn; localStorage.setItem("swipeOn", swipeOn ? "1" : "0"); paintSwipe(); };
+paintSwipe();
+async function step(dir) {
+  if (!current) return;
+  const i = viewerIds.indexOf(current.id), j = i + dir;
+  if (i < 0 || j < 0 || j >= viewerIds.length) { flash(dir > 0 ? "Last video" : "First video"); return; }
+  await openViewer(viewerIds[j]);
+  vid.play().catch(() => {});
+}
+let tS = null;
+vid.addEventListener("touchstart", e => {
+  if (panelOpen || e.touches.length !== 1) { tS = null; return; }
+  const t = e.touches[0], r = vid.getBoundingClientRect();
+  // Allow control-bar zone ignore only for horizontal swipe, still allow top-down close
+  tS = { x: t.clientX, y: t.clientY, t: Date.now(), topZone: t.clientY < r.top + Math.min(120, r.height * 0.28), nearBar: t.clientY > r.bottom - 70 };
+}, { passive: true });
+vid.addEventListener("touchend", e => {
+  if (!tS) return;
+  const t = e.changedTouches[0], dx = t.clientX - tS.x, dy = t.clientY - tS.y, fast = Date.now() - tS.t < 900;
+  const startedTop = tS.topZone;
+  tS = null;
+  if (!fast) return;
+  // Swipe down from upper portion of video closes player
+  if (startedTop && dy > 80 && Math.abs(dy) > Math.abs(dx) * 1.3) { closeViewer(); return; }
+  // Horizontal swipe to next/prev when enabled
+  if (swipeOn && !startedTop && Math.abs(dx) > 70 && Math.abs(dy) < 70 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
+});
+
+
+/* ---------- backup & restore ---------- */
+(() => {
+  const mb = n => (n / 1048576).toFixed(0) + " MB";
+  const LIMIT = 250 * 1048576;
+  const mimeOf = (name, t) => t || (/\.mov$/i.test(name) ? "video/quicktime" : /\.m4v$/i.test(name) ? "video/x-m4v" : "video/mp4");
+  async function backup(recs) {
+    if (!recs.length) { statusEl.textContent = "Nothing to back up."; return; }
+    const used = new Set(), files = [];
+    for (const v of recs) {
+      let name = v.name || ("video-" + v.id + ".mp4");
+      if (!/\.\w{2,4}$/.test(name)) name += ".mp4";
+      let u = name, i = 1;
+      while (used.has(u.toLowerCase())) { u = name.replace(/(\.\w+)$/, ` (${++i})$1`); }
+      used.add(u.toLowerCase());
+      const { id, blob, thumb, ...meta } = v;
+      files.push({ file: new File([blob], u, { type: mimeOf(u, blob.type || v.type) }), meta, size: blob.size, srcId: id });
+    }
+    const allC = await allClips();
+    const groups = []; let cur = [], sz = 0;
+    for (const f of files) {
+      if (cur.length && sz + f.size > LIMIT) { groups.push(cur); cur = []; sz = 0; }
+      cur.push(f); sz += f.size;
+    }
+    if (cur.length) groups.push(cur);
+    statusEl.innerHTML = "<div>Tap each part and choose Save to Files. Save every part into the same folder.</div>";
+    groups.forEach((g, gi) => {
+      const info = new File([JSON.stringify({ items: g.map(x => ({ file: x.file.name, meta: x.meta })), clips: allC.filter(c => g.some(x => x.srcId === c.srcId)).map(c => ({ file: g.find(x => x.srcId === c.srcId).file.name, start: c.start, end: c.end, name: c.name, added: c.added })) })], `videos-info-${gi + 1}.txt`, { type: "text/plain" });
+      const total = g.reduce((t, x) => t + x.size, 0);
+      const b = document.createElement("button");
+      b.textContent = `Save part ${gi + 1} of ${groups.length} (${g.length} video${g.length === 1 ? "" : "s"}, ${mb(total)})`;
+      b.style.cssText = "background:#5b4bff;color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;margin:6px 6px 0 0";
+      b.onclick = async () => {
+        const list = [...g.map(x => x.file), info];
+        try {
+          if (!navigator.share) throw Object.assign(new Error("Sharing is not available"), { name: "NoShare" });
+          if (navigator.canShare && !navigator.canShare({ files: list })) throw Object.assign(new Error("This phone refused these files"), { name: "CannotShare" });
+          await navigator.share({ files: list });
+          b.style.background = "#2a8a4a"; b.textContent = `Part ${gi + 1} shared`;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+          if (!navigator.share) {
+            for (const f of list) { const u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+            return;
+          }
+          statusEl.insertAdjacentHTML("beforeend", `<div>Part ${gi + 1} failed: ${e && e.name}${e && e.message ? " - " + e.message : ""}</div>`);
+        }
+      };
+      statusEl.appendChild(b);
+    });
+  }
+  document.getElementById("bkBtn").onclick = async () => backup((await allVideos()).sort(byOrd));
+  document.getElementById("selBk").onclick = () => backup(selRecs());
+
+  document.getElementById("bkFile").onchange = async e => {
+    const input = e.target, picked = [...input.files];
+    const metaBy = {}, clipDefs = [];
+    for (const f of picked.filter(f => /\.(txt|json)$/i.test(f.name))) {
+      try { { const j = JSON.parse(await f.text()); j.items.forEach(i => { metaBy[i.file] = i.meta; }); (j.clips || []).forEach(c => clipDefs.push(c)); } } catch {}
+    }
+    const vids = picked.filter(f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
+    const have = new Set((await allVideos()).map(v => v.name + "|" + (v.blob ? v.blob.size : 0)));
+    const added = []; let n = 0, skipped = 0, failed = 0;
+    for (const f of vids) {
+      statusEl.textContent = `Restoring ${++n} of ${vids.length}: ${f.name}`;
+      const meta = metaBy[f.name] || {}, nm = meta.name || f.name;
+      if (have.has(nm + "|" + f.size)) { skipped++; continue; }
+      const now = Date.now();
+      const rec = blob => ({ order: -now - n, fav: false, pinned: false, added: now, ...meta, name: nm, type: mimeOf(f.name, f.type), blob, thumb: null });
+      try { added.push([await addVideo(rec(f)), f]); }
+      catch {
+        try { const c = await copyBlob(f, mimeOf(f.name, f.type)); added.push([await addVideo(rec(c)), c]); }
+        catch { failed++; }
+      }
+    }
+    input.value = "";
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    let clipsAdded = 0;
+    if (clipDefs.length) {
+      const vs = await allVideos(), cs = await allClips();
+      for (const d of clipDefs) {
+        const sn = (metaBy[d.file] || {}).name || d.file, src = vs.find(v => v.name === sn);
+        if (!src || cs.some(c => c.srcId === src.id && c.start === d.start && c.end === d.end)) continue;
+        await addClip({ srcId: src.id, name: src.name, start: d.start, end: d.end, added: d.added || Date.now() }); clipsAdded++;
+      }
+    }
+    await render();
+    let k = 0;
+    for (const [id, f] of added) {
+      statusEl.textContent = `Restored ${added.length}. Making previews ${++k} of ${added.length}...`;
+      const thumb = await makeThumb(f);
+      if (thumb) await patchMany([[id, { thumb }]]);
+    }
+    statusEl.textContent = `Restored ${added.length} video${added.length === 1 ? "" : "s"}.` + (skipped ? ` ${skipped} already here.` : "") + (clipsAdded ? ` ${clipsAdded} clip${clipsAdded === 1 ? "" : "s"} restored.` : "") + (failed ? ` ${failed} could not be saved.` : "");
+    render();
+  };
+})();
+
+/* ---------- start previews on first touch (iOS fallback) ---------- */
+const kick = () => document.querySelectorAll(".card video").forEach(v => { if (v._want && v.paused && (!v._hold || v._tap)) v.play().catch(() => {}); });
+["touchstart", "pointerdown", "scroll"].forEach(ev => addEventListener(ev, kick, { passive: true }));
+setInterval(kick, 2500);
+
+/* ---------- sound always off ---------- */
+(() => {
+  const kill = el => { if (!el || !/^(VIDEO|AUDIO)$/.test(el.tagName)) return; el.muted = true; el.defaultMuted = true; el.setAttribute("muted", ""); };
+  const sweep = root => { if (root.nodeType === 1) { kill(root); root.querySelectorAll && root.querySelectorAll("video,audio").forEach(kill); } };
+  ["volumechange", "play", "playing", "loadedmetadata"].forEach(ev => document.addEventListener(ev, e => { if (e.target.tagName && /^(VIDEO|AUDIO)$/.test(e.target.tagName) && !e.target.muted) kill(e.target); else kill(e.target); }, true));
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(sweep))).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", () => sweep(document.documentElement));
+  sweep(document.documentElement);
+  const st = document.createElement("style");
+  st.textContent = "video::-webkit-media-controls-mute-button,video::-webkit-media-controls-volume-slider,video::-webkit-media-controls-volume-slider-container{display:none!important}";
+  document.head.appendChild(st);
+})();
+
+
+/* ---------- header collapse ---------- */
+(() => {
+  const hdr = document.querySelector("header");
+  const btn = $("collapseBtn");
+  let collapsed = localStorage.getItem("hdrCollapsed") === "1";
+  const paint = () => {
+    hdr.classList.toggle("collapsed", collapsed);
+    document.body.classList.toggle("header-collapsed", collapsed);
+    btn.innerHTML = collapsed ? "&#9650;" : "&#9660;";
+    btn.title = collapsed ? "Expand header" : "Minimize header";
+  };
+  paint();
+  btn.onclick = () => { collapsed = !collapsed; localStorage.setItem("hdrCollapsed", collapsed ? "1" : "0"); paint(); };
+})();
+
+/* ---------- refresh (reload views, keep IndexedDB) ---------- */
+$("refreshBtn").onclick = () => {
+  if (location.hash === "#/photos") { showPhotos(); flash("Photos refreshed"); return; }
+  if (location.hash === "#/links") { showLinks(); flash("Links refreshed"); return; }
+  if (location.hash === "#/site") { const b = $("siteReload"); if (b) b.click(); flash("Site reloaded"); return; }
+  render().then(() => flash("Refreshed \u2713"));
+};
+
+/* ---------- pages mode ---------- */
+let pagesOn = localStorage.getItem("pagesOn") === "1";
+let pageIdx = 0;
+const pageBar = $("pageBar");
+function pageCapacity() {
+  return 4;
+}
+function paintPageBar(total, page, pages) {
+  pageBar.classList.toggle("on", !!(pagesOn && total > 0 && pages > 0));
+  $("pageInfo").textContent = pages ? (page + 1) + " / " + pages : "\u2014";
+  $("pagePrev").disabled = page <= 0;
+  $("pageNext").disabled = !pages || page >= pages - 1;
+  $("pagesBtn").textContent = pagesOn ? "Pages on" : "Pages";
+  $("pagesBtn").style.background = pagesOn ? "#5b4bff" : "";
+}
+$("pagesBtn").onclick = () => {
+  pagesOn = !pagesOn;
+  localStorage.setItem("pagesOn", pagesOn ? "1" : "0");
+  pageIdx = 0;
+  render();
+};
+$("pageExit").onclick = () => { pagesOn = false; localStorage.setItem("pagesOn", "0"); pageIdx = 0; render(); };
+$("pagePrev").onclick = () => { if (pageIdx > 0) { pageIdx--; render(); scrollTo(0, 0); } };
+$("pageNext").onclick = () => { pageIdx++; render(); scrollTo(0, 0); };
+addEventListener("resize", () => { if (pagesOn) render(); });
+
+/* ---------- app wallpaper from photos ---------- */
+const appWall = $("appWall");
+function applyAppWall() {
+  try {
+    const raw = localStorage.getItem("appWall");
+    if (!raw) { appWall.classList.remove("on"); appWall.style.backgroundImage = ""; return; }
+    const dim = +(localStorage.getItem("appWallDim") || "55");
+    appWall.style.backgroundImage = "linear-gradient(rgba(11,11,15," + (dim / 100) + "), rgba(11,11,15," + (dim / 100) + ")), url(" + raw + ")";
+    appWall.classList.add("on");
+    if ($("wallDim")) { $("wallDim").value = dim; $("wallDimVal").textContent = dim + "%"; }
+  } catch { appWall.classList.remove("on"); }
+}
+function setAppWallFromBlob(blob) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const data = fr.result;
+      if (data.length > 1.8e6) { flash("Photo too large for wallpaper storage"); return; }
+      localStorage.setItem("appWall", data);
+      applyAppWall();
+      flash("App wallpaper set \u2713");
+    } catch (e) { flash("Could not store wallpaper"); }
+  };
+  fr.readAsDataURL(blob);
+}
+$("phSetWall").onclick = async () => {
+  let p = null;
+  if (phSelMode && phSel.size === 1) p = phList.find(x => phSel.has(x.id));
+  else if (phSelMode && phSel.size > 1) { statusEl.textContent = "Select exactly one photo for app wallpaper."; return; }
+  else if (phCur) p = phCur;
+  else if (phList.length) p = phList[0];
+  if (!p || !p.blob) { statusEl.textContent = "Open or select one photo first."; return; }
+  setAppWallFromBlob(p.blob);
+};
+$("phClearWall").onclick = () => { localStorage.removeItem("appWall"); applyAppWall(); flash("Wallpaper cleared"); };
+if ($("wallDim")) {
+  $("wallDim").oninput = () => {
+    const v = +$("wallDim").value;
+    localStorage.setItem("appWallDim", String(v));
+    $("wallDimVal").textContent = v + "%";
+    applyAppWall();
+  };
+}
+applyAppWall();
+(() => {
+  const bar = document.querySelector("#phView .phBtns");
+  if (bar && !document.getElementById("phUseWall")) {
+    const b = document.createElement("button");
+    b.id = "phUseWall"; b.className = "pri"; b.textContent = "Use as app wallpaper";
+    b.onclick = () => { if (phCur && phCur.blob) setAppWallFromBlob(phCur.blob); };
+    bar.insertBefore(b, bar.firstChild);
+  }
+})();
+
+/* ---------- cache panel ---------- */
+async function measureStorage() {
+  let used = 0, quota = 0;
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const e = await navigator.storage.estimate();
+      used = e.usage || 0; quota = e.quota || 0;
+    }
+  } catch {}
+  const vids = await allVideos();
+  const clips = await allClips();
+  const photos = await allPhotos();
+  const minis = await allMinis();
+  const sumBlob = arr => arr.reduce((t, x) => t + ((x.blob && x.blob.size) || 0) + ((x.thumb && x.thumb.size) || 0), 0);
+  const vSz = sumBlob(vids), cSz = sumBlob(clips), pSz = sumBlob(photos), mSz = sumBlob(minis);
+  const mb = n => (n / 1048576).toFixed(1) + " MB";
+  $("cacheInfo").innerHTML = "Device reports " + mb(used) + " used" + (quota ? " / " + mb(quota) + " quota" : "") +
+    ".<br>In-app: " + vids.length + " videos (" + mb(vSz) + "), " + clips.length + " clips, " + photos.length + " photos (" + mb(pSz) + "), " + minis.length + " 5-min (" + mb(mSz) + ").";
+  return { vids: vids.map(v => ({ id: v.id, name: v.name, size: (v.blob && v.blob.size) || 0 })).sort((a, b) => b.size - a.size) };
+}
+$("cacheBtn").onclick = async () => { $("cachePanel").classList.add("on"); await measureStorage(); };
+$("cacheClose").onclick = () => $("cachePanel").classList.remove("on");
+$("cacheRefresh").onclick = () => measureStorage();
+$("cacheClearSw").onclick = async () => {
+  if (!confirm("Clear the offline app shell cache (HTML/JS/icons)? Your videos in IndexedDB stay.")) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) await r.unregister();
+      await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+    }
+    flash("Shell cache cleared");
+    await measureStorage();
+  } catch (e) { statusEl.textContent = "Could not clear cache: " + (e && e.message || e); }
+};
+$("cacheClearLarge").onclick = async () => {
+  const { vids } = await measureStorage();
+  if (!vids.length) { flash("No videos"); return; }
+  const top = vids.slice(0, Math.min(8, vids.length));
+  const lines = top.map((v, i) => (i + 1) + ". " + v.name + " (" + (v.size / 1048576).toFixed(0) + " MB)").join("\\n");
+  const ans = prompt("Remove largest videos from the app (not from your phone Files).\\nEnter numbers separated by commas, or ALL for these:\\n\\n" + lines);
+  if (!ans) return;
+  let ids = [];
+  if (/^all$/i.test(ans.trim())) ids = top.map(v => v.id);
+  else ids = ans.split(/[\\s,]+/).map(n => top[+n - 1]).filter(Boolean).map(v => v.id);
+  if (!ids.length) return;
+  if (!confirm("Delete " + ids.length + " video(s) from the app?")) return;
+  await delClipsOf(ids);
+  const db = await dbp;
+  await new Promise((res, rej) => {
+    const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE);
+    ids.forEach(id => st.delete(id));
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
+  });
+  flash("Removed " + ids.length + " video(s)");
+  await measureStorage();
+  render();
+};
+
+
+updateSel();
+
+render();
+</script>
+<div id="dl" hidden style="position:fixed;inset:0;z-index:95;background:#0b0b0f;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 12px 30px">
+  <p><b>Downloads</b></p>
+  <textarea id="dlIn" rows="8" placeholder="Paste .mp4 links, one per line" style="width:100%;background:#1b1b24;color:#fff;border:1px solid #2a2a3a;border-radius:8px;padding:10px;font:16px system-ui"></textarea>
+  <p><button class="pri" id="dlGo">Download all</button> <button id="dlX">Close</button></p>
+  <p id="dlMsg" style="overflow-wrap:anywhere"></p>
+  <p><button id="dlBm">Copy the link-grabber bookmark</button></p>
+</div>
+<script>
+(() => {
+  const el = id => document.getElementById(id), pane = el("dl");
+  // inside <body>, the "body > *" rule would otherwise unpin this screen
+  pane.style.setProperty("position", "fixed", "important"); pane.style.setProperty("z-index", "95", "important");
+  el("nDl").onclick = () => { document.querySelectorAll("video").forEach(v => v.pause()); pane.hidden = false; };
+  el("dlX").onclick = () => { pane.hidden = true; };
+  new MutationObserver(() => { el("dlMsg").textContent = statusEl.textContent; }).observe(statusEl, { childList: true, characterData: true, subtree: true });
+  el("dlGo").onclick = async () => {
+    const links = [...new Set(el("dlIn").value.split(/\s+/).filter(Boolean))];
+    if (!links.length) return;
+    el("dlGo").disabled = true;
+    const failed = []; let saved = 0, skipped = 0, why = "";
+    for (const u of links) {
+      if ((await allVideos()).some(v => v.srcUrl === normUrl(u))) { skipped++; continue; }
+      statusEl.textContent = "";
+      await saveFromUrl(u);
+      if (statusEl.textContent.includes("\u2713")) saved++; else { failed.push(u); why = statusEl.textContent; }
+    }
+    el("dlIn").value = failed.join("\n");
+    el("dlGo").disabled = false;
+    statusEl.textContent = `Saved ${saved}, already had ${skipped}, failed ${failed.length}. ${why}`;
+  };
+  const grab = async () => {
+    const found = new Set(), ext = /\.(mp4|mov|m4v|webm)(\?|#|$)/i;
+    const scan = (doc, base) => doc.querySelectorAll("video,video source,a[href]").forEach(e => ["src", "href", "data-src"].forEach(k => {
+      const v = e.getAttribute(k); if (!v) return;
+      try { const u = new URL(v, base); if (/^https?:$/.test(u.protocol) && ext.test(u.href)) found.add(u.href); } catch (x) {}
+    }));
+    scan(document, location.href);
+    const pages = [...new Set([...document.querySelectorAll("a[href]")].filter(a => a.querySelector("img") && a.origin === location.origin && !ext.test(a.href)).map(a => a.href))].slice(0, 100);
+    if (pages.length && confirm("Also check the " + pages.length + " pages behind the thumbnails?")) {
+      const note = document.createElement("div");
+      note.style.cssText = "position:fixed;top:10px;left:10px;z-index:2147483647;background:#000;color:#fff;padding:12px";
+      document.body.append(note);
+      for (let i = 0; i < pages.length; i++) {
+        note.textContent = "Checking " + (i + 1) + " of " + pages.length;
+        try { const r = await fetch(pages[i]); scan(new DOMParser().parseFromString(await r.text(), "text/html"), pages[i]); } catch (x) {}
+      }
+      note.remove();
+    }
+    if (!found.size) return alert("No video links found on this page");
+    const box = document.createElement("textarea"), btn = document.createElement("button");
+    box.value = [...found].join("\n");
+    box.style.cssText = "position:fixed;top:10%;left:5%;width:90%;height:50%;z-index:2147483647;font-size:16px;background:#fff;color:#000";
+    btn.textContent = "Copy " + found.size + " links";
+    btn.style.cssText = "position:fixed;top:65%;left:5%;width:90%;padding:16px;z-index:2147483647;font-size:18px;background:#5b4bff;color:#fff";
+    btn.onclick = () => { box.select(); document.execCommand("copy"); box.remove(); btn.remove(); };
+    document.body.append(box, btn);
+  };
+  el("dlBm").onclick = async () => {
+    const code = "javascript:" + encodeURIComponent("(" + grab.toString() + ")()");
+    try { await navigator.clipboard.writeText(code); el("dlMsg").textContent = "Copied. Save it as a Safari bookmark's address."; }
+    catch { el("dlIn").value = code; el("dlMsg").textContent = "Copy the text in the box."; }
+  };
+})();
+</script>
+<script src="drive.js"></script>
+</body>
+</html>
