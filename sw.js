@@ -1,4 +1,4 @@
-const C="daily5-v20";
+const C="daily5-v21";
 const ASSETS=["./","./index.html","./manifest.json","./mute.js","./drive.js","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
 const clean=async r=>{
   if(!r||!r.redirected)return r;

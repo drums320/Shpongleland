@@ -171,6 +171,8 @@
   /* keep overlays full screen (the body > * rule was overriding position:fixed) */
   body > #viewer,body > #reels,body > #wallView,body > #phView,body > #photosPane,body > #linksPane,body > #sitePane,body > #cachePanel{position:fixed}
   .card{touch-action:manipulation}
+  .card .fs{left:42px;opacity:.85}
+  .card .b::before{content:"";position:absolute;inset:-6px}
 </style>
 </head>
 <body>
@@ -185,7 +187,7 @@
   <button id="cacheBtn" title="Cache">Cache</button>
   <button id="shuffleBtn" title="Shuffle">&#128256;</button>
   <button id="selBtn">Select</button>
-  <button class="pri" id="addBtn">+ Add</button><input id="file" type="file" accept="video/*" multiple class="vh">
+  <button class="pri" id="addBtn">+ Add</button><input id="file" type="file" accept="video/*,image/*" multiple class="vh">
   <button class="pri" id="anyBtn">+ Files</button><input id="fileAny" type="file" multiple class="vh">
   <button class="pri" id="dirBtn">+ Folder</button><input id="fileDir" type="file" webkitdirectory multiple class="vh">
   <button id="bkBtn">Backup</button>
@@ -216,7 +218,7 @@
   <div id="phBar"><button id="phSel">Select</button><button id="phWall" class="pri">Make collage</button><button id="phSetWall">Set as app wallpaper</button><button id="phClearWall">Clear wallpaper</button><span id="phCount"></span></div>
   <div id="wallDimRow"><label>Wallpaper dim</label><input id="wallDim" type="range" min="0" max="100" value="55"><span id="wallDimVal">55%</span></div>
   <div id="phGrid"></div>
-  <div id="phEmpty" hidden>No photos yet. Open a video and tap &#128247; to capture a frame.</div>
+  <div id="phEmpty" hidden>No photos yet. Tap + Add to bring in photos from your gallery, or open a video and tap &#128247; to capture a frame.</div>
 </div>
 <div id="wallView" hidden>
   <img id="wallImg" alt="">
@@ -309,7 +311,7 @@ const tx = async (mode, fn) => {
   return new Promise((res, rej) => {
     const t = db.transaction(STORE, mode), s = t.objectStore(STORE), out = fn(s);
     t.oncomplete = () => res(out && out.result);
-    t.onerror = () => rej(t.error);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 };
 const ctx = async (mode, fn) => {
@@ -317,7 +319,7 @@ const ctx = async (mode, fn) => {
   return new Promise((res, rej) => {
     const t = db.transaction(CLIPS, mode), st = t.objectStore(CLIPS), out = fn(st);
     t.oncomplete = () => res(out && out.result);
-    t.onerror = () => rej(t.error);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 };
 const ptx = async (mode, fn) => {
@@ -325,7 +327,7 @@ const ptx = async (mode, fn) => {
   return new Promise((res, rej) => {
     const t = db.transaction(PHOTOS, mode), st = t.objectStore(PHOTOS), out = fn(st);
     t.oncomplete = () => res(out && out.result);
-    t.onerror = () => rej(t.error);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 };
 const mtx = async (mode, fn) => {
@@ -333,7 +335,7 @@ const mtx = async (mode, fn) => {
   return new Promise((res, rej) => {
     const t = db.transaction(MINIS, mode), st = t.objectStore(MINIS), out = fn(st);
     t.oncomplete = () => res(out && out.result);
-    t.onerror = () => rej(t.error);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 };
 const allMinis = () => mtx("readonly", st => st.getAll());
@@ -344,7 +346,7 @@ async function patchMini(id, patch) {
   return new Promise((res, rej) => {
     const t = db.transaction(MINIS, "readwrite"), st = t.objectStore(MINIS), g = st.get(id);
     g.onsuccess = () => { if (g.result) st.put({ ...g.result, ...patch }); };
-    t.oncomplete = res; t.onerror = () => rej(t.error);
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 }
 const allPhotos = () => ptx("readonly", st => st.getAll());
@@ -369,7 +371,7 @@ async function patchMany(patches) {
       const g = s.get(id);
       g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...patch }); };
     }
-    t.oncomplete = res; t.onerror = () => rej(t.error);
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
 }
 
@@ -508,7 +510,12 @@ function makeCard(v) {
   const isBig = d.classList.contains("big");
   siz.className = "b siz" + (isBig ? " on" : ""); siz.textContent = isBig ? "2\u00D7" : "1\u00D7"; siz.title = "Size 1x / 2x";
   siz.onclick = e => { e.stopPropagation(); toggleVal(v, { size: d.classList.contains("big") ? 1 : 2 }); };
-  d.append(el, t, pin, shp, siz, fire, chk);
+  const openFull = () => { main.querySelectorAll(".card video").forEach(x => { x._tap = false; x.pause(); }); openViewer(v.id); };
+  const fs = document.createElement("button");
+  fs.className = "b fs"; fs.title = "Full screen"; fs.setAttribute("aria-label", "Open " + v.name + " full screen");
+  fs.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  fs.onclick = e => { e.stopPropagation(); if (!selectMode) openFull(); };
+  d.append(el, t, pin, fs, shp, siz, fire, chk);
   const rate = document.createElement("select");
   rate.className = "rate" + (v.rating ? "" : " none"); rate.title = "Rating";
   [["0", "\u2606"], ["1", "\u26051"], ["2", "\u26052"], ["3", "\u26053"], ["4", "\u26054"], ["5", "\u26055"]].forEach(([val, lab]) => rate.add(new Option(lab, val)));
@@ -520,16 +527,22 @@ function makeCard(v) {
     render();
   };
   d.appendChild(rate);
-  d.onclick = () => {
+  // Taps are read from pointer events because iOS Safari can drop or delay the second click of a double tap.
+  let down = null;
+  d.addEventListener("pointerdown", e => { down = e.target.closest("button,select") ? null : { x: e.clientX, y: e.clientY }; });
+  d.addEventListener("pointercancel", () => { down = null; });
+  d.addEventListener("pointerup", e => {
+    const p = down; down = null;
+    if (!p || drag || suppressClick || e.button > 0) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
     if (selectMode) { toggleSel(d, v.id); return; }
-    if (suppressClick) return;
-    const now = Date.now(), twice = now - (d._last || 0) < 350;
+    const now = Date.now(), twice = now - (d._last || 0) < 420;
     d._last = twice ? 0 : now;
-    if (twice) { main.querySelectorAll(".card video").forEach(x => { x._tap = false; x.pause(); }); openViewer(v.id); return; }
+    if (twice) { openFull(); return; }
     const start = !el._tap;
     main.querySelectorAll(".card video").forEach(x => { if (x._hold) { x._tap = false; x.pause(); } });
     if (start) { el._tap = true; el.play().catch(() => {}); }
-  };
+  });
   attachDrag(d);
   return d;
 }
@@ -709,36 +722,52 @@ addEventListener("pointercancel", release);
 document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
 
 /* ---------- add videos ---------- */
+const VID_EXT = /\.(mp4|mov|m4v|webm|mkv|3gp|avi|mts)$/i, IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i;
+const EXT_MIME = { mov: "video/quicktime", m4v: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", "3gp": "video/3gpp", avi: "video/x-msvideo", mts: "video/mp2t",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif", avif: "image/avif", bmp: "image/bmp" };
+const isVidFile = f => f.type.startsWith("video/") || (!f.type.startsWith("image/") && VID_EXT.test(f.name));
+const isImgFile = f => f.type.startsWith("image/") || IMG_EXT.test(f.name);
+const fileMime = f => f.type || EXT_MIME[(f.name.split(".").pop() || "").toLowerCase()] || (isImgFile(f) ? "image/jpeg" : "video/mp4");
+const saveErr = err => err && err.name === "QuotaExceededError" ? "phone storage for this app is full" :
+  err && err.name === "NotReadableError" ? "the phone stopped sharing the file; pick it again" :
+  (err && err.name || "error") + (err && err.message ? ": " + err.message : "");
+async function storeFile(f, build, add) {
+  try { return [await add(build(f)), f]; }
+  catch {
+    // iOS Photos picker files often can't be stored directly; an in-memory copy usually can.
+    const copy = await copyBlob(f, fileMime(f));
+    return [await add(build(copy)), copy];
+  }
+}
 document.getElementById("file").onchange = async e => {
-  const input = e.target;
-  statusEl.textContent = `Picker returned ${input.files.length} file(s)...`;
-  const files = [...input.files].filter(f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
-  const mime = f => f.type || (/\.mov$/i.test(f.name) ? "video/quicktime" : /\.webm$/i.test(f.name) ? "video/webm" : "video/mp4");
+  const input = e.target, picked = [...input.files];
+  if (!picked.length) { statusEl.textContent = "No files came back from the picker."; return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const vids = picked.filter(isVidFile), imgs = picked.filter(f => !isVidFile(f) && isImgFile(f));
+  const files = [...vids, ...imgs];
   const added = [], failed = [];
-  let n = 0;
-  if (!input.files.length) statusEl.textContent = "No files came back from the picker.";
-  else if (!files.length) statusEl.textContent = "The picker returned " + input.files.length + " file(s) but none looked like video: " + [...input.files].map(x => x.name + " [" + x.type + "]").join(", ");
+  let n = 0, photosAdded = 0;
+  if (!files.length) statusEl.textContent = "The picker returned " + picked.length + " file(s) but none were videos or photos: " + picked.map(x => x.name + " [" + (x.type || "unknown") + "]").join(", ");
   for (const f of files) {
+    const video = isVidFile(f);
     statusEl.textContent = `Saving ${++n} of ${files.length}: ${f.name}`;
     if (!f.size) { failed.push(f.name + " (0 bytes: still downloading from iCloud? open it in Photos first)"); continue; }
     const now = Date.now();
-    const rec = blob => ({ name: f.name, type: mime(f), blob, thumb: null, added: now, order: -now - n, fav: false, pinned: false });
     try {
-      const id = await addVideo(rec(f));
-      added.push([id, f]);
-    } catch (err1) {
-      try {
-        statusEl.textContent = `Copying ${n} of ${files.length}: ${f.name}`;
-        const copy = await copyBlob(f, mime(f));
-        const id = await addVideo(rec(copy));
-        added.push([id, copy]);
-      } catch (err2) {
-        failed.push(f.name + " (" + (err2 && err2.name || "error") + (err2 && err2.message ? ": " + err2.message : "") + ")");
+      if (video) {
+        const [id, blob] = await storeFile(f, blob => ({ name: f.name, type: fileMime(f), blob, thumb: null, added: now, order: -now - n, fav: false, pinned: false }), addVideo);
+        added.push([id, blob]);
+      } else {
+        await storeFile(f, blob => ({ blob, added: now, from: f.name }), addPhoto);
+        photosAdded++;
       }
+    } catch (err) {
+      failed.push(f.name + " (" + saveErr(err) + ")");
+      if (err && err.name === "QuotaExceededError") { failed.push(`${files.length - n} more skipped`); break; }
     }
   }
   input.value = "";
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if (!files.length) return;
   await render();
   let k = 0;
   for (const [id, f] of added) {
@@ -747,13 +776,13 @@ document.getElementById("file").onchange = async e => {
     if (thumb) await patchMany([[id, { thumb }]]);
     if (k % 5 === 0) render();
   }
-  statusEl.textContent = `Added ${added.length} video${added.length === 1 ? "" : "s"}.` + (failed.length ? ` Could not save: ${failed.join(", ")}. Try fewer at a time or free up phone storage.` : "");
+  statusEl.textContent = `Added ${added.length} video${added.length === 1 ? "" : "s"}` + (photosAdded ? ` and ${photosAdded} photo${photosAdded === 1 ? "" : "s"} (see the Photos tab)` : "") + "." + (failed.length ? ` Could not save: ${failed.join(", ")}. Try fewer at a time or free up phone storage.` : "");
   render();
 };
 document.getElementById("fileDir").onchange = document.getElementById("file").onchange;
 document.getElementById("fileAny").onchange = document.getElementById("file").onchange;
 [["addBtn", "file"], ["anyBtn", "fileAny"], ["dirBtn", "fileDir"], ["rsBtn", "bkFile"]].forEach(([b, i]) => { document.getElementById(b).onclick = () => { statusEl.textContent = "Opening picker..."; document.getElementById(i).click(); }; });
-statusEl.textContent = "App version 2026-12-21 n ready.";
+statusEl.textContent = "App version 2026-12-21 o ready.";
 (async () => {
   if (!("serviceWorker" in navigator)) { statusEl.textContent += " Offline mode is not supported here."; return; }
   try {
@@ -1632,7 +1661,7 @@ $("selDel").onclick = async () => {
   await new Promise((res, rej) => {
     const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE);
     ids.forEach(id => st.delete(id));
-    t.oncomplete = res; t.onerror = () => rej(t.error);
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
   selected.clear();
   await render(); updateSel();
@@ -2000,7 +2029,7 @@ $("cacheClearLarge").onclick = async () => {
   await new Promise((res, rej) => {
     const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE);
     ids.forEach(id => st.delete(id));
-    t.oncomplete = res; t.onerror = () => rej(t.error);
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException("The browser cancelled the save", "AbortError"));
   });
   flash("Removed " + ids.length + " video(s)");
   await measureStorage();
