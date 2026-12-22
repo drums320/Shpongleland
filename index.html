@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b0b0f">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -170,7 +170,7 @@
 
   /* keep overlays full screen (the body > * rule was overriding position:fixed) */
   body > #viewer,body > #reels,body > #wallView,body > #phView,body > #photosPane,body > #linksPane,body > #sitePane,body > #cachePanel{position:fixed}
-  .card{touch-action:manipulation}
+  html,body,.card{touch-action:manipulation}
   .card .fs{left:42px;opacity:.85}
   .card .b::before{content:"";position:absolute;inset:-6px}
 </style>
@@ -420,12 +420,13 @@ const io = new IntersectionObserver(entries => {
       if (!vEl._url) {
         vEl._ready = false;
         vEl._url = URL.createObjectURL(rec.blob);
-        const t0 = rec.previewStart != null ? rec.previewStart : (rec.trimStart || 0);
+        const t0 = resumeAt(rec, Infinity);
         vEl.src = vEl._url + (t0 > 0 ? "#t=" + t0 : "");
-        vEl.preload = "auto"; vEl.load(); if (!vEl._hold) vEl.play().catch(() => {});
+        vEl.preload = vEl._tap ? "auto" : "metadata"; vEl.load(); if (!vEl._hold || vEl._tap) vEl.play().catch(() => {});
       } else if (vEl.paused && (!vEl._hold || vEl._tap)) vEl.play().catch(() => {});
     } else {
-      vEl._want = false; vEl._tap = false;
+      vEl._want = false;
+      if (vEl._tap && !vEl.paused) notePos(rec.id, vEl.currentTime);
       vEl.pause();
       // Keep source while near viewport to avoid black flash on scroll; only unload far away
       const r = en.boundingClientRect;
@@ -436,7 +437,7 @@ const io = new IntersectionObserver(entries => {
       }
     }
   }
-}, { threshold: 0.05, rootMargin: "120% 0px 120% 0px" });
+}, { threshold: 0.05, rootMargin: "60% 0px 60% 0px" });
 
 const VIEWS = {
   "#/stars13": { test: v => v.rating >= 1 && v.rating <= 3, nav: "nS13", msg: "No 1-3 star videos yet. Rate one in the player." },
@@ -453,38 +454,62 @@ function noteOrient(id, el, card, rec) {
   if (!(rec && rec.shape)) card.classList.toggle("vert", vt);
   if (orient[id] !== vt) { orient[id] = vt; try { localStorage.setItem("orient", JSON.stringify(orient)); } catch {} }
 }
+/* ---------- last watched spot per video ---------- */
+let lastPos = {};
+try { lastPos = JSON.parse(localStorage.getItem("lastPos") || "{}"); } catch {}
+let posTimer = null;
+function flushPos() { clearTimeout(posTimer); posTimer = null; try { localStorage.setItem("lastPos", JSON.stringify(lastPos)); } catch {} }
+function notePos(id, t) {
+  if (!isFinite(t) || t <= 0) return;
+  lastPos[id] = Math.round(t * 10) / 10;
+  if (!posTimer) posTimer = setTimeout(flushPos, 1500);
+}
+function setPos(id, t) { if (t == null) delete lastPos[id]; else lastPos[id] = t; flushPos(); }
+addEventListener("pagehide", flushPos);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushPos(); });
+function resumeAt(rec, d) {
+  const ts = rec.trimStart || 0, te = rec.trimEnd || d, p = lastPos[rec.id];
+  if (p != null && isFinite(p) && p >= ts && p < te - 0.5) return p;
+  return previewStart(rec, d);
+}
+const playingIds = new Set();
+
 function makeCard(v) {
   const d = document.createElement("div");
   d.className = "card" + ((v.size ? v.size === 2 : v.fire) ? " big" : "") + ((v.shape ? v.shape === "vert" : orient[v.id]) ? " vert" : "") + (selected.has(v.id) ? " sel" : "");
   d._rec = v;
   d.oncontextmenu = e => e.preventDefault();
   const el = document.createElement("video");
-  el.muted = true; el.loop = true; el.playsInline = true; el.preload = "none";
+  el.muted = true; el.playsInline = true; el.preload = "none";
   el.setAttribute("muted", ""); el.setAttribute("playsinline", "");
   const go = () => {
     if (!el._want) return;
-    if (el._ps != null && Math.abs(el.currentTime - el._ps) > 0.5) return;
     if (el._tap) { el.play().catch(() => {}); return; }
     if (el._primed) return;
-    el._primed = true; // show the frame at the preview spot, then hold it
-    el.play().then(() => { if (!el._tap) { el.pause(); el.currentTime = el._ps || 0; } }).catch(() => {});
+    if (el._st != null && Math.abs(el.currentTime - el._st) > 0.5) return;
+    el._primed = true; // show the frame at the resume spot, then hold it
+    el.play().then(() => { if (!el._tap) { el.pause(); el.currentTime = el._st || 0; } }).catch(() => {});
   };
   el._hold = true;
+  el._tap = playingIds.has(v.id);
   el.addEventListener("loadedmetadata", () => {
     el._primed = false;
     noteOrient(v.id, el, d, v);
     el._ps = previewStart(v, el.duration);
-    if (Math.abs(el.currentTime - el._ps) > 0.5) el.currentTime = el._ps; else go();
+    el._st = resumeAt(v, el.duration);
+    if (Math.abs(el.currentTime - el._st) > 0.5) el.currentTime = el._st; else go();
   });
   el.addEventListener("seeked", go);
   el.addEventListener("loadeddata", go);
   el.addEventListener("canplay", go);
-  el.addEventListener("stalled", () => { if (el._want) el.load(); });
   el.addEventListener("playing", () => { el._ready = true; });
+  el.addEventListener("ended", () => { el.currentTime = el._ps || v.trimStart || 0; if (el._tap) el.play().catch(() => {}); });
   el.addEventListener("timeupdate", () => {
     if (!el._ready) return;
-    const ps = el._ps || 0, e0 = v.trimEnd;
-    if ((e0 && el.currentTime >= e0) || el.currentTime < ps - 0.3) el.currentTime = ps;
+    const ts = v.trimStart || 0, e0 = v.trimEnd;
+    if (e0 && el.currentTime >= e0) { el.currentTime = el._ps || ts; return; }
+    if (el.currentTime < ts - 0.3) { el.currentTime = ts; return; }
+    if (el._tap && !el.paused) notePos(v.id, el.currentTime);
   });
   if (v.edit) el.style.filter = filt(v.edit);
   if (v.thumb) { const u = URL.createObjectURL(v.thumb); urls.push(u); el.poster = u; }
@@ -510,7 +535,11 @@ function makeCard(v) {
   const isBig = d.classList.contains("big");
   siz.className = "b siz" + (isBig ? " on" : ""); siz.textContent = isBig ? "2\u00D7" : "1\u00D7"; siz.title = "Size 1x / 2x";
   siz.onclick = e => { e.stopPropagation(); toggleVal(v, { size: d.classList.contains("big") ? 1 : 2 }); };
-  const openFull = () => { main.querySelectorAll(".card video").forEach(x => { x._tap = false; x.pause(); }); openViewer(v.id); };
+  const openFull = () => {
+    if (el._tap && !el.paused) notePos(v.id, el.currentTime);
+    main.querySelectorAll(".card video").forEach(x => x.pause());
+    openViewer(v.id);
+  };
   const fs = document.createElement("button");
   fs.className = "b fs"; fs.title = "Full screen"; fs.setAttribute("aria-label", "Open " + v.name + " full screen");
   fs.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
@@ -527,7 +556,6 @@ function makeCard(v) {
     render();
   };
   d.appendChild(rate);
-  // Taps are read from pointer events because iOS Safari can drop or delay the second click of a double tap.
   let down = null;
   d.addEventListener("pointerdown", e => { down = e.target.closest("button,select") ? null : { x: e.clientX, y: e.clientY }; });
   d.addEventListener("pointercancel", () => { down = null; });
@@ -536,12 +564,13 @@ function makeCard(v) {
     if (!p || drag || suppressClick || e.button > 0) return;
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
     if (selectMode) { toggleSel(d, v.id); return; }
-    const now = Date.now(), twice = now - (d._last || 0) < 420;
-    d._last = twice ? 0 : now;
-    if (twice) { openFull(); return; }
-    const start = !el._tap;
-    main.querySelectorAll(".card video").forEach(x => { if (x._hold) { x._tap = false; x.pause(); } });
-    if (start) { el._tap = true; el.play().catch(() => {}); }
+    if (el._tap) {
+      el._tap = false; playingIds.delete(v.id);
+      el.pause(); notePos(v.id, el.currentTime);
+    } else {
+      el._tap = true; playingIds.add(v.id);
+      el.preload = "auto"; el.play().catch(() => {});
+    }
   });
   attachDrag(d);
   return d;
@@ -782,7 +811,7 @@ document.getElementById("file").onchange = async e => {
 document.getElementById("fileDir").onchange = document.getElementById("file").onchange;
 document.getElementById("fileAny").onchange = document.getElementById("file").onchange;
 [["addBtn", "file"], ["anyBtn", "fileAny"], ["dirBtn", "fileDir"], ["rsBtn", "bkFile"]].forEach(([b, i]) => { document.getElementById(b).onclick = () => { statusEl.textContent = "Opening picker..."; document.getElementById(i).click(); }; });
-statusEl.textContent = "App version 2026-12-21 o ready.";
+statusEl.textContent = "App version 2026-12-21 p ready.";
 (async () => {
   if (!("serviceWorker" in navigator)) { statusEl.textContent += " Offline mode is not supported here."; return; }
   try {
@@ -808,8 +837,8 @@ async function openViewer(id) {
   if (!current) return;
   currentUrl = URL.createObjectURL(current.blob);
   if (current.thumb) { posterUrl = URL.createObjectURL(current.thumb); vid.poster = posterUrl; } else vid.removeAttribute("poster");
-  vid.preload = "auto";
-  const t0 = current.previewStart != null ? current.previewStart : (current.trimStart || 0);
+  vid.preload = "auto"; vid._resumed = false;
+  const t0 = resumeAt(current, Infinity);
   vid.src = currentUrl + (t0 > 0 ? "#t=" + t0 : "");
   vid.style.filter = filt(current.edit); edPanel.hidden = true;
   document.getElementById("vname").textContent = current.name;
@@ -818,15 +847,23 @@ async function openViewer(id) {
   viewer.classList.add("open");
   const seekTo = () => {
     if (!isFinite(vid.duration)) return;
-    const ts = current.trimStart || 0, te = current.trimEnd || vid.duration;
-    let base = current.previewStart != null ? current.previewStart : ts;
-    if (!isFinite(base) || base < ts || base >= te - 0.5) base = ts;
+    if (vid._resumed) return;
+    const base = resumeAt(current, vid.duration);
     if (Math.abs(vid.currentTime - base) > 0.35) vid.currentTime = base;
+    vid._resumed = true;
   };
   vid.onloadedmetadata = seekTo;
   vid.onloadeddata = seekTo;
 }
 function closeViewer() {
+  const id = current && current.id;
+  if (id != null && vid.readyState > 0 && vid._resumed) { notePos(id, vid.currentTime); flushPos(); }
+  if (id != null && lastPos[id] != null) {
+    const cv = [...main.querySelectorAll(".card")].find(c => c._rec && c._rec.id === id);
+    const el = cv && cv.querySelector("video");
+    if (el) { el._st = lastPos[id]; if (el.readyState > 0) el.currentTime = lastPos[id]; }
+  }
+  setTimeout(kick, 0);
   edPanel.hidden = true; vid.style.filter = "";
   document.getElementById("trimPanel").hidden = true; panelOpen = false;
   vid.pause(); vid.removeAttribute("src"); vid.load();
@@ -868,7 +905,9 @@ vid.addEventListener("timeupdate", () => {
   const s0 = current.trimStart || 0, e0 = current.trimEnd;
   if (vid.currentTime < s0 - 0.1) vid.currentTime = s0;
   if (e0 && vid.currentTime >= e0) { vid.pause(); vid.currentTime = e0; }
+  if (vid._resumed && !vid.paused) notePos(current.id, vid.currentTime);
 });
+vid.addEventListener("pause", () => { if (current && vid._resumed && vid.readyState > 0) notePos(current.id, vid.currentTime); });
 vid.addEventListener("play", () => {
   if (!current || panelOpen) return;
   const s0 = current.trimStart || 0, e0 = current.trimEnd;
@@ -1691,6 +1730,7 @@ $("pvHere").onclick = async () => {
   const t = Math.round(vid.currentTime * 10) / 10;
   await patchMany([[current.id, { previewStart: t }]]);
   current.previewStart = t;
+  setPos(current.id, t);
   $("pvClearOne").hidden = false;
   flash("Preview starts at " + fmt(t) + " \u2713");
   render();
@@ -1699,6 +1739,7 @@ $("pvClearOne").onclick = async () => {
   if (!current) return;
   await patchMany([[current.id, { previewStart: null }]]);
   current.previewStart = null;
+  setPos(current.id, null);
   $("pvClearOne").hidden = true;
   flash("Preview start cleared");
   render();
@@ -1854,7 +1895,7 @@ vid.addEventListener("touchend", e => {
 })();
 
 /* ---------- start previews on first touch (iOS fallback) ---------- */
-const kick = () => document.querySelectorAll(".card video").forEach(v => { if (v._want && v.paused && (!v._hold || v._tap)) v.play().catch(() => {}); });
+const kick = () => !viewer.classList.contains("open") && reelsEl.hidden && document.querySelectorAll(".card video").forEach(v => { if (v._want && v.paused && (!v._hold || v._tap)) v.play().catch(() => {}); });
 ["touchstart", "pointerdown", "scroll"].forEach(ev => addEventListener(ev, kick, { passive: true }));
 setInterval(kick, 2500);
 
