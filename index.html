@@ -503,11 +503,11 @@ function makeCard(v) {
   el.addEventListener("loadeddata", go);
   el.addEventListener("canplay", go);
   el.addEventListener("playing", () => { el._ready = true; });
-  el.addEventListener("ended", () => { el.currentTime = el._ps || v.trimStart || 0; if (el._tap) el.play().catch(() => {}); });
+  el.addEventListener("ended", () => { el.currentTime = v.trimStart || 0; if (el._tap) el.play().catch(() => {}); });
   el.addEventListener("timeupdate", () => {
     if (!el._ready) return;
     const ts = v.trimStart || 0, e0 = v.trimEnd;
-    if (e0 && el.currentTime >= e0) { el.currentTime = el._ps || ts; return; }
+    if (e0 && el.currentTime >= e0) { el.currentTime = ts; return; }
     if (el.currentTime < ts - 0.3) { el.currentTime = ts; return; }
     if (el._tap && !el.paused) notePos(v.id, el.currentTime);
   });
@@ -811,7 +811,7 @@ document.getElementById("file").onchange = async e => {
 document.getElementById("fileDir").onchange = document.getElementById("file").onchange;
 document.getElementById("fileAny").onchange = document.getElementById("file").onchange;
 [["addBtn", "file"], ["anyBtn", "fileAny"], ["dirBtn", "fileDir"], ["rsBtn", "bkFile"]].forEach(([b, i]) => { document.getElementById(b).onclick = () => { statusEl.textContent = "Opening picker..."; document.getElementById(i).click(); }; });
-statusEl.textContent = "App version 2026-12-21 p ready.";
+statusEl.textContent = "App version 2026-12-21 q ready.";
 (async () => {
   if (!("serviceWorker" in navigator)) { statusEl.textContent += " Offline mode is not supported here."; return; }
   try {
@@ -904,9 +904,10 @@ vid.addEventListener("timeupdate", () => {
   if (!current || panelOpen) return;
   const s0 = current.trimStart || 0, e0 = current.trimEnd;
   if (vid.currentTime < s0 - 0.1) vid.currentTime = s0;
-  if (e0 && vid.currentTime >= e0) { vid.pause(); vid.currentTime = e0; }
+  if (e0 && vid.currentTime >= e0) { vid.currentTime = s0; vid.play().catch(() => {}); }
   if (vid._resumed && !vid.paused) notePos(current.id, vid.currentTime);
 });
+vid.addEventListener("ended", () => { if (!current || panelOpen) return; vid.currentTime = current.trimStart || 0; vid.play().catch(() => {}); });
 vid.addEventListener("pause", () => { if (current && vid._resumed && vid.readyState > 0) notePos(current.id, vid.currentTime); });
 vid.addEventListener("play", () => {
   if (!current || panelOpen) return;
